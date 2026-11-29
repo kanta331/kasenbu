@@ -146,7 +146,7 @@ function showHome() {
     }
     grid += '</div>';
   }
-  view(`<div class="top"><h1>下線部</h1><span><a class="link" href="eitango/">単語カード</a><button class="link" id="lessons">技</button><button class="link" id="storyLink">戦績</button><button class="link" id="export">書き出し</button></span></div>
+  view(`<div class="top"><h1>下線部</h1><span><a class="link" href="eitango/">単語カード</a><button class="link" id="lessons">技</button><button class="link" id="resLink">資源</button><button class="link" id="dexLink">図鑑</button><button class="link" id="storyLink">戦績</button><button class="link" id="export">書き出し</button></span></div>
     <div class="stats">
       <div class="stat"><b>${Math.max(0, L.daysUntilExam(t))}</b><span>試験まであと（日）</span></div>
       <div class="stat"><b>${L.defeatedCount(state)}<small style="font-size:16px">/20</small></b><span>骨格を取り切れた下線部（合格ライン（推定）${L.PASS_LINE}）</span></div>
@@ -158,6 +158,8 @@ function showHome() {
   document.getElementById('export').onclick = showExport;
   document.getElementById('lessons').onclick = showLessonList;
   document.getElementById('storyLink').onclick = showStory;
+  document.getElementById('resLink').onclick = showResources;
+  document.getElementById('dexLink').onclick = showDex;
   $app.querySelectorAll('[data-boss]').forEach(el => el.onclick = () => showBossIntro(bosses.get(el.dataset.boss)));
 }
 
@@ -334,6 +336,8 @@ function answer(a, el) {
   const boss = L.nextBoss(content, state, today());
   const cr = L.crackArmor(state, boss, s, tr.kind); state = cr.state;
   const armorNote = cr.hit.length ? `<p class="armor-note">ボス ${boss.year}年度 (${boss.q})(${boss.part}) の装甲　${cr.hit.map(h => `${h.type} −${h.n}`).join('　')}${L.armorOf(state, boss).ready ? '　<b>全部割れた。挑戦可能</b>' : ''}</p>` : '';
+  const gr = L.gainResources(state, s, q.fmt, tr.kind); state = gr.state;
+  const resNote = gr.got.length ? `<p class="res-note">資源　${gr.got.map(g => `<b style="color:var(--${L.STATS.find(x => x.key === g.key).color})">${g.name}</b> +${g.n}`).join('　')}</p>` : '';
   session.hp = Math.max(0, session.hp - tr.damage);
   if (tr.kind === 'crit') session.crit++;
   q.kind = tr.kind;
@@ -355,7 +359,7 @@ function answer(a, el) {
   const prevS = prev ? byId(prev.sent) : null;
   document.getElementById('after').innerHTML = `
     <div class="verdict${ok ? ' ok' : ''}${tr.kind === 'crit' ? ' crit' : ''}">${verdictText}</div><span class="hp big">${hpText(session.hp)}</span>
-    <div class="sensei-say"><span class="av">先</span><p>${esc(say)}</p></div>${missingNote}${armorNote}
+    <div class="sensei-say"><span class="av">先</span><p>${esc(say)}</p></div>${missingNote}${armorNote}${resNote}
     ${!ok && yours ? `<div class="yours">あなたの選んだ読み：${yours}</div>` : ''}
     <div class="explain">
       ${prevS ? sentenceHTML(prevS, { prev: true, highlight: { refdst: range(prev.range) } }) : ''}
@@ -514,6 +518,60 @@ function changesHTML(changes) {
   }).join('')}</ul>`;
 }
 
+// ---- 資源（docs/GAME.md ステップ4。カタン） ----
+let bankFrom = null;
+function showResources() {
+  const res = state.res ?? {}, owned = L.ownedSkills(state);
+  const chip = (st, cls = '') => `<button class="rchip ${cls}" data-r="${st.key}" type="button"><b style="color:var(--${st.color})">${st.name}</b><span>${res[st.key] ?? 0}</span></button>`;
+  const rows = owned.map(k => {
+    const key = L.SKILL_STAT[k], st = L.STATS.find(x => x.key === key), lv = L.skillLevel(state.skillXp?.[k]);
+    const can = (res[key] ?? 0) >= L.RES_COST;
+    return `<div class="srow"><span class="lname">${esc(LESSONS[k].skill)}<small>Lv${lv.lv}　経験 ${lv.xp}${lv.next ? ` / ${lv.next}` : '（最大）'}</small></span>
+      <button class="btn sub mini" data-up="${k}" ${can ? '' : 'disabled'}>${st.name} ${L.RES_COST} で強化</button></div>`;
+  }).join('');
+  view(`<div class="top"><h1>資源</h1><button class="link" id="back">ホーム</button></div>
+    <p class="muted">対戦で命中すると、その文が入るパラメータの資源がたまる（抜群なら2つ）。資源${L.RES_COST}つで、その資源の技の経験が1増える。</p>
+    <div class="rchips">${L.STATS.map(st => chip(st, bankFrom === st.key ? 'from' : '')).join('')}</div>
+    <p class="muted">交換：出す資源を押してから、ほしい資源を押す（${L.BANK_RATE}つ → 1つ）。${bankFrom ? `<b>いま「${L.STATS.find(x => x.key === bankFrom).name}」を出す。</b>` : ''}</p>
+    <h2>技の強化</h2>${rows || '<p class="muted">まだ技がない。「対戦」で技を覚える。</p>'}`);
+  document.getElementById('back').onclick = () => { bankFrom = null; showHome(); };
+  $app.querySelectorAll('[data-r]').forEach(el => el.onclick = () => {
+    const k = el.dataset.r;
+    if (bankFrom == null || bankFrom === k) {
+      if (bankFrom === k) bankFrom = null;
+      else if ((res[k] ?? 0) >= L.BANK_RATE) bankFrom = k;
+      else toast(`${L.BANK_RATE}つ以上ないと出せない`);
+      return showResources();
+    }
+    const st = L.trade(state, bankFrom, k); bankFrom = null;
+    if (st) { state = st; save(); sfx.hit(); toast('交換した'); }
+    showResources();
+  });
+  $app.querySelectorAll('[data-up]').forEach(el => el.onclick = () => {
+    const k = +el.dataset.up, before = L.skillLevel(state.skillXp?.[k]).lv;
+    const st = L.strengthen(state, k); if (!st) return;
+    state = st; save();
+    const after = L.skillLevel(state.skillXp?.[k]).lv;
+    if (after > before) { sfx.learn(); toast(`${LESSONS[k].skill}が Lv${after} になった`); } else { sfx.hit(); toast('経験 +1'); }
+    showResources();
+  });
+}
+
+// ---- 構文カード図鑑（docs/GAME.md ステップ4） ----
+function showDex() {
+  const col = L.collection(content, state);
+  const by = [3, 2, 1].map(r => col.filter(c => c.rarity === r).length);
+  const gem = r => '◆'.repeat(r) + '◇'.repeat(3 - r);
+  view(`<div class="top"><h1>図鑑</h1><button class="link" id="back">ホーム</button></div>
+    <p class="muted">同じ文・同じ形式で${L.GRADUATE_STREAK}回続けて命中すると、その文がカードになる。型の多い文ほどレア。</p>
+    <p class="dexsum">${col.length}枚　<span>◆◆◆ ${by[0]}　◆◆◇ ${by[1]}　◆◇◇ ${by[2]}</span></p>
+    ${col.map(({ s, rarity }) => `<div class="dexcard r${rarity}"><div class="dexh"><span>${gem(rarity)}</span><span class="muted">${L.sourceLabel(s)}</span></div>
+      ${sentenceHTML(s, { mark: 'all' })}
+      <div class="tags">${(s.types ?? []).map(x => `<span class="tag">${x}</span>`).join('')}</div>
+      <p class="dexja">${esc(s.skeleton_ja)}</p></div>`).join('') || '<p class="muted">まだない。</p>'}`);
+  document.getElementById('back').onclick = showHome;
+}
+
 // ---- 今日の戦績（インスタのストーリー用。英文は出さない） ----
 function showStory() {
   const now = new Date(), R = L.todayReport(content, state, now.getTime());
@@ -552,6 +610,34 @@ function bindSpeak(s) {
 }
 
 // ---- タイトル（1.5秒。タップで飛ばせる） → 単語カードのパック → 対戦 ----
+/** タイトルの演出だけ（戻ってきたときに、今の画面の上に重ねる） */
+function titleOverlay() {
+  const t = today();
+  const s = L.titleSentence(content, state, t);
+  const el = document.createElement('div');
+  el.className = 'title-screen';
+  el.innerHTML = `${s ? `<div class="t-sent">${esc(s.text)}</div><div class="t-line"></div>` : ''}
+    <div class="t-logo">下線部</div><div class="t-days">あと ${Math.max(0, L.daysUntilExam(t))} 日</div>`;
+  document.body.append(el);
+  let gone = false;
+  const go = tapped => { if (gone) return; gone = true; if (tapped) sfx.title(); el.classList.add('out'); setTimeout(() => el.remove(), 260); };
+  el.addEventListener('pointerdown', () => go(true));
+  setTimeout(() => go(false), 1700);
+}
+// ホーム画面のアプリは、閉じても裏に残っていて、開き直すと続きから出る。1分以上離れていたら、開き直したとみなしてタイトルを出す
+const AWAY_MS = 60 * 1000;
+let hiddenAt = null, inBoss = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt != null && Date.now() - hiddenAt >= AWAY_MS;
+  hiddenAt = null;
+  if (!away || !content || document.querySelector('.title-screen')) return;
+  // 対戦の途中・技を覚える途中・ボス戦の途中は、演出だけ重ねて続きに戻る。それ以外は起動と同じ流れ（タイトル → パック → 対戦）
+  const busy = inBoss || (session && !session.done) || !!document.querySelector('.ltitle');
+  busy ? titleOverlay() : showTitle();
+});
+window.addEventListener('pageshow', e => { if (e.persisted && content && !document.querySelector('.title-screen')) showTitle(); });
+
 function showTitle() {
   const t = today();
   if (L.lessonDue(state, t, LESSONS.length) == null) titleQs = L.selectSession(content, state, t);
@@ -589,7 +675,7 @@ function showSummary() {
     session.changes = session.statsBefore ? L.statChanges(session.statsBefore, session.after) : [];
     state = L.recordBest(state, session.after);
     state = L.recordBattle(state, { t: Date.now(), win, hits, turns: r.length, crit: session.crit, hp: session.hp });
-    if (win) state.packOwed = (state.packOwed ?? 0) + 1;
+    if (win) state.packOwed = (state.packOwed ?? 0) + (perfect ? 2 : 1);
     save();
     if (win) givePacks();
     session.say = line(perfect ? LINES.perfect : win ? LINES.win : LINES.lose);
@@ -600,7 +686,7 @@ function showSummary() {
   const changes = session.changes;
   view(`<h1 class="${win ? 'win' : 'lose'}">${win ? (perfect ? '完全勝利' : '勝利') : '敗北'}</h1>
     <p class="score">命中 <b>${hits}</b> / ${r.length}　<span class="hp">${hpText(session.hp)}</span>${session.crit ? `　抜群 ${session.crit}` : ''}</p>
-    ${win ? '<p class="reward">単語カードのパック ＋1</p>' : ''}
+    ${win ? `<p class="reward">単語カードのパック ＋${perfect ? '2（無傷のおまけ ＋1）' : '1'}</p>` : ''}
     <div class="sensei-say"><span class="av">先</span><p>${esc(session.say)}</p></div>
     ${changesHTML(changes)}
     <ul class="plain">${r.map((x, i) => `<li>${x.ok ? '○' : '×'}　形式${x.fmt}　<span class="muted">${x.sid}</span>${!x.ok && x.info && canAsk(byId(x.sid)) ? `　<button class="link ask" data-ask="${i}">Claude先生に聞く</button>` : ''}</li>`).join('')}</ul>`,
@@ -630,13 +716,42 @@ function showBossIntro(b) {
       `<button class="btn sub" id="home">戻る</button>`);
     return document.getElementById('home').onclick = showHome;
   }
+  const need = L.bossSkills(b), owned = L.ownedSkills(state);
+  const ks = Object.keys(need).map(Number).sort((x, y) => need[y] - need[x] || x - y);
+  const cards = bossCards(b);
+  const carried = new Set();
+  const ar = L.armorOf(state, b);
   view(`<h1>${b.year}年度 (${b.q})(${b.part})</h1>
-    <p class="muted">${STATUS[st?.status] ?? '未挑戦'}${st?.tries?.length ? `（${st.tries.length}回）` : ''}</p>
-    <p>紙と鉛筆を用意する。開始すると ${L.mmss(b.limit_sec)} のカウントダウン。下線部を紙に訳し、書き終えたら押す。</p>
-    <div class="tags">${b.types.map(x => `<span class="tag" style="font-size:13px">${x}</span>`).join(' ')}</div>`,
-    `<button class="btn" id="start">開始</button><button class="btn sub" id="home">戻る</button>`);
-  document.getElementById('start').onclick = () => runBoss(b);
+    <p class="muted">${STATUS[st?.status] ?? '未挑戦'}${st?.tries?.length ? `（${st.tries.length}回）` : ''}${st?.status !== 'defeated' ? `　装甲 ${ar.broken}/${ar.total}${ar.ready ? '　挑戦可能' : ''}` : ''}</p>
+    <div class="tags">${b.types.map(x => `<span class="tag" style="font-size:13px">${x}</span>`).join(' ')}</div>
+    <h2>選出：持ち込む技を${L.CARRY}枚</h2>
+    <p class="muted">このボスの骨格の項目に効く技。×の数字は効く項目の数。落とした項目の技を持ち込んでいなければ「選出ミス」、持ち込んで落としたら「練度不足」と出る。</p>
+    <div class="pick">${ks.map(k => owned.includes(k)
+      ? `<button class="pickbtn" data-k="${k}" type="button"><b>${esc(LESSONS[k].skill)}</b><small>Lv${L.skillLevel(state.skillXp?.[k]).lv}　×${need[k]}</small></button>`
+      : `<div class="pickbtn off"><b>${esc(LESSONS[k].skill)}</b><small>未習得　×${need[k]}</small></div>`).join('')}</div>
+    ${cards.total ? `<p class="muted">この篇の難語 ${cards.total}語のうち、単語カードで持っている ${cards.have}語</p>` : ''}
+    <p>紙と鉛筆を用意する。開始すると ${L.mmss(b.limit_sec)} のカウントダウン。下線部を紙に訳し、書き終えたら押す。</p>`,
+    `<button class="btn" id="start">開始（持ち込み 0/${L.CARRY}）</button><button class="btn sub" id="home">戻る</button>`);
+  const $start = document.getElementById('start');
+  $app.querySelectorAll('[data-k]').forEach(el => el.onclick = () => {
+    const k = +el.dataset.k;
+    if (carried.has(k)) carried.delete(k); else if (carried.size < L.CARRY) carried.add(k); else return toast(`持ち込めるのは${L.CARRY}枚まで`);
+    el.classList.toggle('picked', carried.has(k));
+    $start.textContent = `開始（持ち込み ${carried.size}/${L.CARRY}）`;
+  });
+  $start.onclick = () => runBoss(b, [...carried]);
   document.getElementById('home').onclick = showHome;
+}
+/** その篇の難語のうち、単語カード（eitango）で持っている数。語形の変化は簡単にだけ見る */
+function bossCards(b) {
+  let owned = {};
+  try { owned = JSON.parse(localStorage.getItem('eitango.v1'))?.owned ?? {}; } catch {}
+  const ids = new Set(Object.keys(owned));
+  const words = new Set();
+  for (const s of content.sentences) if (s.source.kind === 'kakomon' && s.source.year === b.year && s.source.q === b.q)
+    for (const h of s.hard ?? []) words.add(L.joinTokens(s, h.range[0], h.range[1]).trim().toLowerCase().replace(/\s+/g, '-'));
+  const forms = w => [w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ed$/, ''), w.replace(/d$/, ''), w.replace(/ing$/, ''), w.replace(/ing$/, 'e'), w.replace(/ied$/, 'y'), w.replace(/ies$/, 'y')];
+  return { total: words.size, have: [...words].filter(w => forms(w).some(f => ids.has(f))).length };
 }
 function passageHTML(b) {
   const ss = content.sentences.filter(s => s.source.kind === 'kakomon' && s.source.year === b.year && s.source.q === b.q);
@@ -661,7 +776,8 @@ function passageHTML(b) {
   return html;
 }
 let timer = null, wakeLock = null;
-async function runBoss(b) {
+async function runBoss(b, carried = []) {
+  inBoss = true;
   const t0 = Date.now();
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
   view(`<div class="timer" id="t">${L.mmss(b.limit_sec)}</div>
@@ -676,28 +792,36 @@ async function runBoss(b) {
   }, 250);
   document.getElementById('done').onclick = () => {
     clearInterval(timer); wakeLock?.release?.(); wakeLock = null;
-    checkBoss(b, Math.round((Date.now() - t0) / 1000), 0, {});
+    checkBoss(b, Math.round((Date.now() - t0) / 1000), 0, {}, carried);
   };
 }
-function checkBoss(b, sec, i, answers) {
+function checkBoss(b, sec, i, answers, carried = []) {
   const cps = b.checkpoints;
-  if (i >= cps.length) return finishBoss(b, sec, answers);
+  inBoss = i < cps.length;
+  if (i >= cps.length) return finishBoss(b, sec, answers, carried);
   view(`<div class="qhead"><span>チェック ${i + 1} / ${cps.length}</span><span>${L.mmss(sec)}</span></div>
     <div class="cp">${esc(cps[i].text)}</div>
     <p class="muted">${cps[i].kind === 'skeleton' ? '骨格の項目（撃破の条件）' : '語の項目'}</p>`,
     `<div class="yesno"><button class="btn" id="y">はい</button><button class="btn sub" id="n" style="margin-top:0">いいえ</button></div>`);
-  document.getElementById('y').onclick = () => checkBoss(b, sec, i + 1, { ...answers, [i]: true });
-  document.getElementById('n').onclick = () => checkBoss(b, sec, i + 1, { ...answers, [i]: false });
+  document.getElementById('y').onclick = () => checkBoss(b, sec, i + 1, { ...answers, [i]: true }, carried);
+  document.getElementById('n').onclick = () => checkBoss(b, sec, i + 1, { ...answers, [i]: false }, carried);
 }
-function finishBoss(b, sec, answers) {
+function finishBoss(b, sec, answers, carried = []) {
   const r = L.judgeBoss(b, answers, sec);
   const before = L.defeatedCount(state);
-  state = L.recordBoss(state, b, r, sec); save();
+  state = L.recordBoss(state, b, r, sec);
+  const tries = state.bosses[b.id].tries; tries[tries.length - 1].carried = carried;
+  save();
+  const cv = L.carryVerdict(b, r.missed.map(m => m.i), carried);
+  const sk = ks => ks.map(k => `「${esc(LESSONS[k].skill)}」`).join('');
+  const cvHTML = cv.length ? `<h2>選出の振り返り</h2><ul class="plain cv">${cv.map(c => `<li><b class="${c.kind}">${c.kind === 'miss' ? '選出ミス' : '練度不足'}</b>　${c.kind === 'miss' ? `効く技 ${sk(c.skills)} を持ち込んでいない` : `${sk(c.had)} を持ち込んだが落とした。対戦で育てる`}</li>`).join('')}</ul>` : '';
   const after = L.defeatedCount(state);
   const why = r.defeated ? '' : [!r.skeletonOk ? '骨格の項目に「いいえ」がある' : '', !r.inTime ? `制限時間（${L.mmss(b.limit_sec)}）を超えた` : ''].filter(Boolean).join('／');
   view(`${r.defeated ? `<div class="slay"><h1>撃破</h1><div class="slaycount"><b id="slayn">${after > before ? before : after}</b><small>/20</small><span>骨格を取り切れた下線部</span></div></div>` : '<h1>挑戦済み</h1>'}
     <p class="muted">${b.year}年度 (${b.q})(${b.part})　所要 ${L.mmss(sec)}${why ? `　${why}` : ''}</p>
+    ${carried.length ? `<p class="muted">持ち込み：${carried.map(k => esc(LESSONS[k].skill)).join('・')}</p>` : ''}
     ${r.missed.length ? `<h2>落とした項目</h2><ul class="plain">${r.missed.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : ''}
+    ${cvHTML}
     ${!r.defeated ? `<p class="muted">次の対戦で ${b.types.join('・')} を多く出す。</p>` : ''}
     <h2>模範訳</h2><p>${esc(b.model_ja)}</p>
     <p class="muted">この篇の文は、今後の解剖にも出る。</p>`,
@@ -706,7 +830,7 @@ function finishBoss(b, sec, answers) {
     const n = document.getElementById('slayn'); if (!n) return;
     n.textContent = after; n.classList.add('tick');
   }, reduced() ? 0 : 900);
-  document.getElementById('copy').onclick = () => copy(L.bossCopyText(b, r, sec), 'コピーした。答案の写真と一緒に貼る');
+  document.getElementById('copy').onclick = () => copy(L.bossCopyText(b, r, sec) + (carried.length ? `\n持ち込んだ技：${carried.map(k => LESSONS[k].skill).join('・')}` : ''), 'コピーした。答案の写真と一緒に貼る');
   document.getElementById('home').onclick = showHome;
 }
 
@@ -760,6 +884,6 @@ function showExport() {
   }
   // 単語カードの開封から戻ったら、すぐ対戦
   if (location.hash === '#battle') { history.replaceState(null, '', location.pathname); return startSession(); }
-  if (location.hash === '#home') { history.replaceState(null, '', location.pathname); return showHome(); }
+  if (location.hash) history.replaceState(null, '', location.pathname);
   showTitle();
 })();

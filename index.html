@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>下線部</title>
+<title>Pocket英語対策</title>
 <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16191b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="下線部">
+<meta name="apple-mobile-web-app-title" content="Pocket英語対策">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -164,6 +164,27 @@ button{ font:inherit; color:inherit; }
 @keyframes ready{ 50%{ box-shadow:0 0 0 4px color-mix(in srgb, var(--ink) 15%, transparent); } }
 .armor-note{ font-size:13px; margin:6px 2px; } .armor-note b{ font-weight:800; }
 @media (prefers-reduced-motion:reduce){ .boss.ready{ animation:none; } }
+
+/* 選出・資源・図鑑（docs/GAME.md ステップ3・4） */
+.pick{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+.pickbtn{ text-align:left; border:1.5px solid var(--line); border-radius:12px; background:var(--face); color:var(--ink); padding:10px 12px; font:inherit; cursor:pointer; }
+.pickbtn b{ display:block; font-size:15px; } .pickbtn small{ color:var(--muted); font-size:12px; }
+.pickbtn.picked{ border-color:var(--ink); border-width:2.5px; padding:9px 11px; }
+.pickbtn.off{ opacity:.45; border-style:dashed; cursor:default; }
+.cv b.miss{ color:var(--verb); } .cv b.weak{ color:var(--logic); }
+.res-note{ font-size:13px; margin:4px 2px; } .res-note b{ font-weight:800; }
+.rchips{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:10px 0; }
+.rchip{ border:1.5px solid var(--line); border-radius:12px; background:var(--face); color:var(--ink); padding:10px; font:inherit; display:flex; justify-content:space-between; align-items:baseline; cursor:pointer; }
+.rchip span{ font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; }
+.rchip.from{ border-color:var(--ink); border-width:2.5px; padding:9px; }
+.srow{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
+.srow .lname small{ display:block; color:var(--muted); font-size:12px; }
+.btn.mini{ width:auto; margin:0; padding:8px 12px; font-size:13px; flex:none; }
+.dexsum{ font-size:18px; font-weight:800; } .dexsum span{ font-size:13px; color:var(--muted); font-weight:400; margin-left:8px; }
+.dexcard{ border:1.5px solid var(--line); border-radius:14px; padding:12px 14px; margin:12px 0; background:var(--face); }
+.dexcard.r3{ border-color:var(--ink); border-width:2.5px; }
+.dexh{ display:flex; justify-content:space-between; font-size:13px; letter-spacing:.1em; }
+.dexja{ font-size:14px; margin:8px 0 0; }
 
 /* 対戦（docs/GAME.md ステップ2） */
 .hp{ font-variant-numeric:tabular-nums; letter-spacing:.05em; color:var(--ink); }

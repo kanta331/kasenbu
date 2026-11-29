@@ -463,3 +463,50 @@ test('ボスの装甲：その型の文で命中1・抜群2、上限で止まり
   st = L.crackArmor(st, boss, { types: ['INS'] }, 'hit').state;
   assert.equal(L.armorOf(st, boss).ready, true);
 });
+
+// ---- ステップ3：選出と持ち込み ----
+test('チェックポイントの技：語の項目は技なし、骨格は規則で、既定は芯', () => {
+  assert.deepEqual(L.checkpointSkills({ kind: 'word', text: 'x を「y」と訳したか' }), []);
+  assert.ok(L.checkpointSkills({ kind: 'skeleton', text: 'w1 を挿入として扱ったか' }).includes(8));
+  assert.ok(L.checkpointSkills({ kind: 'skeleton', text: 'w1 を順接で訳したか' }).includes(11));
+  assert.ok(L.checkpointSkills({ kind: 'skeleton', text: 'they を w2 として訳したか' }).includes(10));
+  assert.deepEqual(L.checkpointSkills({ kind: 'skeleton', text: 'コロンの後を具体例として' }), [0]);
+  assert.deepEqual(L.checkpointSkills({ kind: 'skeleton', text: '何でも', skills: [5] }), [5]);
+});
+test('持ち込みの判定：持ち込んでいなければ選出ミス、持ち込んでいれば練度不足', () => {
+  const boss = { checkpoints: [{ kind: 'skeleton', text: 'w を挿入として' }, { kind: 'skeleton', text: 'w を順接で' }, { kind: 'word', text: 'w' }] };
+  const v = L.carryVerdict(boss, [0, 1, 2], [8]);
+  assert.equal(v.length, 2);
+  assert.equal(v[0].kind, 'weak'); assert.equal(v[1].kind, 'miss');
+  assert.ok(L.bossSkills(boss)[8] === 1 && L.bossSkills(boss)[11] === 1);
+});
+
+// ---- ステップ4：資源と図鑑 ----
+test('資源：命中でたまり、抜群は2、はずれは0', () => {
+  const s = full('S1-1');
+  const st0 = L.emptyState();
+  assert.deepEqual(L.gainResources(st0, s, 'A', 'miss').got, []);
+  const a = L.gainResources(st0, s, 'A', 'hit').state;
+  assert.equal(a.res.core, 1);
+  const b = L.gainResources(a, s, 'A', 'crit').state;
+  assert.equal(b.res.core, 3);
+});
+test('資源：強化は持っている技だけ、4つで経験+1。交換は4対1', () => {
+  const st = { ...L.emptyState(), lessons: { next: 2 }, res: { core: 5, ref: 0 } };
+  const up = L.strengthen(st, 0);
+  assert.equal(up.res.core, 1); assert.equal(up.skillXp[0], 1);
+  assert.equal(L.strengthen(st, 10), null);           // 持っていない
+  assert.equal(L.strengthen(up, 0), null);            // 足りない
+  const tr = L.trade(st, 'core', 'ref');
+  assert.equal(tr.res.core, 1); assert.equal(tr.res.ref, 1);
+  assert.equal(L.trade(st, 'ref', 'core'), null);
+});
+test('図鑑：卒業した文だけ、型が多いほどレア、封印の年度は出さない', () => {
+  const a = full('S1-1'), b = { ...full('S1-2'), types: ['REL', 'INS', 'PTC', 'NOUNCL'] };
+  const k = { ...full('K2025-1-a-1'), source: { kind: 'kakomon', year: 2025, q: 1, part: 'a' } };
+  const content = { sentences: [a, b, k], bosses: [{ year: 2025, sealed: true }] };
+  const state = { ...L.emptyState(), items: { 'S1-1': { fmt: { A: { graduated: true } } }, 'S1-2': { fmt: { C: { graduated: true } } }, 'K2025-1-a-1': { fmt: { A: { graduated: true } } } } };
+  const col = L.collection(content, state);
+  assert.deepEqual(col.map(c => c.s.id), ['S1-2', 'S1-1']);
+  assert.equal(col[0].rarity, 3); assert.equal(col[1].rarity, 2);
+});

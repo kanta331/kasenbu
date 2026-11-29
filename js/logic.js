@@ -564,3 +564,83 @@ export function crackArmor(state, boss, s, kind) {
   }
   return { state: st, hit };
 }
+
+// ---- ボスの選出と持ち込み（docs/GAME.md ステップ3） ----
+// チェックポイントの文言から、効く技を機械的に決める（content 側に cp.skills があればそれを使う）。語の項目は技に結びつけない
+const CP_RULES = [
+  [/主語|述語/, [0, 3]],
+  [/述語を[^、。]*\s(has|have|had|is|are|was|were|can|could|will|would|might|may|must)\b|助動詞|VPRED/, [1]],
+  [/関係詞節|にかかる節/, [4]],
+  [/\b(in|of|with|to|for|by|on|at|from|about)\s+(which|whom)\b|with までを関係詞節/, [6]],
+  [/接触節/, [5]],
+  [/にかかる分詞|後置修飾|にかかる過去分詞/, [7]],
+  [/挿入|ダッシュ|割り込/, [8]],
+  [/that\s?節|の内容|目的語（|how\s?以下|what\s|名詞節/, [9]],
+  [/\b(it|It|they|They|this|This|That|that|these|those|other|none|one|its)\s+を[^、。]*(とし|を指す|と取り)|を指す/, [10]],
+  [/順接|逆接|譲歩|理由として|理由で|目的として/, [11]],
+  [/分詞構文|に続く分詞|添える分詞|の結果/, [12]],
+  [/ではなく|倒置|強調構文|の形で訳し|not\s|so\s|than|しすぎる|並べ|並ぶ/, [13]],
+];
+export function checkpointSkills(cp) {
+  if (Array.isArray(cp.skills)) return cp.skills;
+  if (cp.kind !== 'skeleton') return [];
+  const out = new Set();
+  for (const [re, ks] of CP_RULES) if (re.test(cp.text)) ks.forEach(k => out.add(k));
+  if (!out.size) out.add(0);
+  return [...out].sort((a, b) => a - b);
+}
+/** そのボスに効く技（骨格の項目に結びついた技の和）。{ skill: 何項目に効くか } */
+export function bossSkills(boss) {
+  const m = {};
+  for (const cp of boss.checkpoints ?? []) for (const k of checkpointSkills(cp)) m[k] = (m[k] ?? 0) + 1;
+  return m;
+}
+export const CARRY = 3;
+/** 落とした骨格の項目を、持ち込んだ技で分ける。carried＝持ち込んだ技の番号 */
+export function carryVerdict(boss, missedIdx, carried = []) {
+  return missedIdx.map(i => boss.checkpoints[i]).filter(cp => cp && cp.kind === 'skeleton').map(cp => {
+    const ks = checkpointSkills(cp), had = ks.filter(k => carried.includes(k));
+    return { text: cp.text, skills: ks, kind: had.length ? 'weak' : 'miss', had };
+  });
+}
+
+// ---- 資源（docs/GAME.md ステップ4。カタン） ----
+// 資源は6つのパラメータと同じ6種。命中した文が入るパラメータの資源が1つ（抜群なら2つ）たまる。
+// 技の資源を RES_COST 使うと、その技の経験値が1増える。資源どうしは BANK_RATE 対1で交換できる。
+export const SKILL_STAT = ['core', 'core', 'core', 'core', 'bracket', 'bracket', 'bracket', 'bracket', 'ins', 'bracket', 'ref', 'logic', 'bracket', 'unknown', 'unknown'];
+export const RES_COST = 4, BANK_RATE = 4;
+export function gainResources(state, s, fmt, kind) {
+  if (kind === 'miss') return { state, got: [] };
+  const n = kind === 'crit' ? 2 : 1, st = structuredClone(state), got = [];
+  st.res ??= {};
+  for (const x of STATS) if (x.test(s, fmt)) { st.res[x.key] = (st.res[x.key] ?? 0) + n; got.push({ key: x.key, name: x.name, n }); }
+  return { state: st, got };
+}
+export function strengthen(state, skill) {
+  const key = SKILL_STAT[skill];
+  if (!ownedSkills(state).includes(skill) || (state.res?.[key] ?? 0) < RES_COST) return null;
+  const st = structuredClone(state);
+  st.res[key] -= RES_COST;
+  (st.skillXp ??= {})[skill] = (st.skillXp[skill] ?? 0) + 1;
+  return st;
+}
+export function trade(state, from, to) {
+  if (from === to || (state.res?.[from] ?? 0) < BANK_RATE) return null;
+  const st = structuredClone(state);
+  st.res[from] -= BANK_RATE; st.res[to] = (st.res[to] ?? 0) + 1;
+  return st;
+}
+
+// ---- 構文カード図鑑（docs/GAME.md ステップ4） ----
+// 卒業した文（どれかの形式で3回連続命中）を集める。型の多い文ほどレア（◆1〜3）
+export const rarityOf = s => (s.types ?? []).length >= 4 ? 3 : (s.types ?? []).length >= 2 ? 2 : 1;
+export function collection(content, state) {
+  const out = [];
+  for (const s of content.sentences) {
+    const it = state.items?.[s.id];
+    if (!it || !Object.values(it.fmt ?? {}).some(r => r.graduated)) continue;
+    if (s.source.kind === 'kakomon' && content.bosses.some(b => b.sealed && b.year === s.source.year)) continue;
+    out.push({ s, rarity: rarityOf(s) });
+  }
+  return out.sort((a, b) => b.rarity - a.rarity);
+}
