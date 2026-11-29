@@ -644,3 +644,28 @@ export function collection(content, state) {
   }
   return out.sort((a, b) => b.rarity - a.rarity);
 }
+
+// ---- 記録の書き出し・読み込み（アイコンを入れ直す・機種を変えるとき用） ----
+// 学習の状態（IndexedDB の state）と、下線部・中の単語カードの localStorage をまとめて1つの JSON にする。
+// APIキーは入れない（ファイルが iCloud に残るため）。コンテンツも入れない（別に iCloud にある）。
+export const BACKUP_KIND = 'kasenbu-backup';
+const BACKUP_KEY = /^(kasenbu:|eigo:|eitango\.)/, BACKUP_SKIP = new Set(['kasenbu:apikey', 'eigo:apikey']);
+export const backupKeyOk = k => BACKUP_KEY.test(k) && !BACKUP_SKIP.has(k);
+/** ls: { key: 文字列 } */
+export function makeBackup(state, ls, now = Date.now()) {
+  const local = {};
+  for (const [k, v] of Object.entries(ls)) if (backupKeyOk(k) && typeof v === 'string') local[k] = v;
+  return { kind: BACKUP_KIND, v: 1, at: new Date(now).toISOString(), state, local };
+}
+/** 読み込む前の確認。おかしければ { error }。よければ { state, local, summary } */
+export function readBackup(obj) {
+  if (!obj || obj.kind !== BACKUP_KIND || obj.v !== 1) return { error: '下線部の記録ファイルではない' };
+  if (!obj.state || typeof obj.state !== 'object' || !Array.isArray(obj.state.log)) return { error: '記録の中身が壊れている' };
+  const local = {};
+  for (const [k, v] of Object.entries(obj.local ?? {})) if (backupKeyOk(k) && typeof v === 'string') local[k] = v;
+  let cards = 0;
+  try { cards = Object.keys(JSON.parse(local['eitango.v1'] ?? '{}').owned ?? {}).length; } catch {}
+  const st = obj.state;
+  return { state: st, local, summary: { at: obj.at, answers: st.log.length, battles: (st.battles ?? []).length, skills: Math.min(st.lessons?.next ?? 0, SKILL_FITS.length), defeated: defeatedCount({ bosses: st.bosses ?? {} }), cards } };
+}
+export const backupSummaryText = m => `${m.at ? m.at.slice(0, 10) + ' の記録　' : ''}解いた数 ${m.answers}・対戦 ${m.battles}・技 ${m.skills}・撃破 ${m.defeated}・単語カード ${m.cards}枚`;

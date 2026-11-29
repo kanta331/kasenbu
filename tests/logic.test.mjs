@@ -510,3 +510,17 @@ test('図鑑：卒業した文だけ、型が多いほどレア、封印の年�
   assert.deepEqual(col.map(c => c.s.id), ['S1-2', 'S1-1']);
   assert.equal(col[0].rarity, 3); assert.equal(col[1].rarity, 2);
 });
+
+// ---- 記録の書き出し・読み込み ----
+test('記録：APIキーと関係ない鍵は入れない。読み込みで確かめる', () => {
+  const st = { ...L.emptyState(), log: [{ sid: 'a', fmt: 'A', ok: true }], battles: [{ win: true }], lessons: { next: 3 } };
+  const ls = { 'kasenbu:apikey': 'sk-x', 'eigo:apikey': 'sk-y', 'kasenbu:chats': '{}', 'eitango.v1': JSON.stringify({ v: 1, owned: { a: {}, b: {} } }), 'eigo:inbox': '[]', 'other': 'x' };
+  const b = L.makeBackup(st, ls, Date.UTC(2026, 11, 1));
+  assert.deepEqual(Object.keys(b.local).sort(), ['eigo:inbox', 'eitango.v1', 'kasenbu:chats']);
+  const r = L.readBackup(JSON.parse(JSON.stringify(b)));
+  assert.equal(r.summary.answers, 1); assert.equal(r.summary.battles, 1); assert.equal(r.summary.skills, 3); assert.equal(r.summary.cards, 2);
+  assert.ok(L.readBackup({ kind: 'x' }).error);
+  assert.ok(L.readBackup({ kind: L.BACKUP_KIND, v: 1, state: {} }).error);
+  const bad = L.readBackup({ ...b, local: { ...b.local, 'kasenbu:apikey': 'sk' } });
+  assert.equal(bad.local['kasenbu:apikey'], undefined);
+});
