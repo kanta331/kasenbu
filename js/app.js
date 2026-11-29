@@ -147,7 +147,7 @@ function showHome() {
     }
     grid += '</div>';
   }
-  view(`<div class="top"><h1>下線部</h1><span><a class="link" href="eitango/">単語カード</a><button class="link" id="lessons">技</button><button class="link" id="resLink">資源</button><button class="link" id="dexLink">図鑑</button><button class="link" id="storyLink">戦績</button><button class="link" id="export">書き出し</button></span></div>
+  view(`<div class="top"><h1>下線部</h1><span><a class="link" href="eitango/">単語カード</a><a class="link" href="bunka/">用語カード</a><button class="link" id="lessons">技</button><button class="link" id="resLink">資源</button><button class="link" id="dexLink">図鑑</button><button class="link" id="storyLink">戦績</button><button class="link" id="export">書き出し</button></span></div>
     <div class="stats">
       <div class="stat"><b>${Math.max(0, L.daysUntilExam(t))}</b><span>試験まであと（日）</span></div>
       <div class="stat"><b>${L.defeatedCount(state)}<small style="font-size:16px">/20</small></b><span>骨格を取り切れた下線部（合格ライン（推定）${L.PASS_LINE}）</span></div>
@@ -894,7 +894,7 @@ function showExport() {
   const inbox = L.inboxLines(content, state), unsent = L.inboxToSend(content, state).length;
   const bkDays = state.backupAt ? Math.floor((Date.now() - state.backupAt) / 864e5) : null;
   view(`<h1>書き出し</h1>
-    <p class="muted">記録：戦績・技・資源・ボス・図鑑・先生との会話・単語カードを1つのファイルにする。iPhone では「"ファイル"に保存」で iCloud Drive へ。<b>ホーム画面のアイコンを消すと記録も消える</b>ので、入れ直す前・機種を変える前に書き出す。${bkDays == null ? '<b>まだ一度も書き出していない。</b>' : `最後に書き出したのは ${bkDays === 0 ? '今日' : bkDays + '日前'}。`}</p>
+    <p class="muted">記録：戦績・技・資源・ボス・図鑑・先生との会話・単語カード・用語カードを1つのファイルにする（浜通りの知識とAPIキーは入れない）。iPhone では「"ファイル"に保存」で iCloud Drive へ。<b>ホーム画面のアイコンを消すと記録も消える</b>ので、入れ直す前・機種を変える前に書き出す。${bkDays == null ? '<b>まだ一度も書き出していない。</b>' : `最後に書き出したのは ${bkDays === 0 ? '今日' : bkDays + '日前'}。`}</p>
     <p class="muted">週報：今週の回数、正答率の低い型、多い誤読、ボスの状態、「おかしい」と押した文。<br>受け箱：解剖で間違えた文の難語（${inbox.length}語）。「単語カードへ送る」で、まだ送っていない${unsent}語が単語カードの新しいカードになる。</p>`,
     `<button class="btn" id="bk">記録を書き出す（ファイル）</button><button class="btn sub" id="bkload">記録を読み込む</button><button class="btn sub" id="week">週報をコピー</button><button class="btn sub" id="send">受け箱を単語カードへ送る（${unsent}語）</button><button class="btn sub" id="inbox">受け箱をコピー（${inbox.length}語）</button><button class="btn sub" id="load">コンテンツを入れ替える</button><button class="btn sub" id="mute">効果音：${muted() ? 'オフ' : 'オン'}</button>${T.apiKey() ? '<button class="btn sub" id="forget">APIキーを消す</button>' : ''}<button class="btn sub" id="home">戻る</button>`);
   document.getElementById('week').onclick = () => copy(L.weeklyText(content, state));

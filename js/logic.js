@@ -649,7 +649,8 @@ export function collection(content, state) {
 // 学習の状態（IndexedDB の state）と、下線部・中の単語カードの localStorage をまとめて1つの JSON にする。
 // APIキーは入れない（ファイルが iCloud に残るため）。コンテンツも入れない（別に iCloud にある）。
 export const BACKUP_KIND = 'kasenbu-backup';
-const BACKUP_KEY = /^(kasenbu:|eigo:|eitango\.)/, BACKUP_SKIP = new Set(['kasenbu:apikey', 'eigo:apikey']);
+// bunka:knowledge（浜通りの知識）は個人的な内容なので、元の用語カードと同じく書き出さない
+const BACKUP_KEY = /^(kasenbu:|eigo:|eitango\.|bunka:)/, BACKUP_SKIP = new Set(['kasenbu:apikey', 'eigo:apikey', 'bunka:apikey', 'bunka:knowledge']);
 export const backupKeyOk = k => BACKUP_KEY.test(k) && !BACKUP_SKIP.has(k);
 /** ls: { key: 文字列 } */
 export function makeBackup(state, ls, now = Date.now()) {
@@ -665,7 +666,9 @@ export function readBackup(obj) {
   for (const [k, v] of Object.entries(obj.local ?? {})) if (backupKeyOk(k) && typeof v === 'string') local[k] = v;
   let cards = 0;
   try { cards = Object.keys(JSON.parse(local['eitango.v1'] ?? '{}').owned ?? {}).length; } catch {}
+  let terms = 0;
+  try { terms = Object.keys(JSON.parse(local['bunka:state.v1'] ?? '{}').owned ?? {}).length; } catch {}
   const st = obj.state;
-  return { state: st, local, summary: { at: obj.at, answers: st.log.length, battles: (st.battles ?? []).length, skills: Math.min(st.lessons?.next ?? 0, SKILL_FITS.length), defeated: defeatedCount({ bosses: st.bosses ?? {} }), cards } };
+  return { state: st, local, summary: { at: obj.at, answers: st.log.length, battles: (st.battles ?? []).length, skills: Math.min(st.lessons?.next ?? 0, SKILL_FITS.length), defeated: defeatedCount({ bosses: st.bosses ?? {} }), cards, terms } };
 }
-export const backupSummaryText = m => `${m.at ? m.at.slice(0, 10) + ' の記録　' : ''}解いた数 ${m.answers}・対戦 ${m.battles}・技 ${m.skills}・撃破 ${m.defeated}・単語カード ${m.cards}枚`;
+export const backupSummaryText = m => `${m.at ? m.at.slice(0, 10) + ' の記録　' : ''}解いた数 ${m.answers}・対戦 ${m.battles}・技 ${m.skills}・撃破 ${m.defeated}・単語カード ${m.cards}枚・用語カード ${m.terms ?? 0}枚`;
