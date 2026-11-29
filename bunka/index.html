@@ -1185,6 +1185,9 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
   }
 
   var S, CARDS=[], BYID={}, APPROVED=[];
+  /* 下線部の「用語の日課」から来たとき（?do=open|ctest|cloze）は、その1つだけやって下線部へ戻る */
+  var DO=(new URLSearchParams(location.search).get('do'))||'';
+  function backToKasenbu(){ location.href='../'; }
 
   /* =====================================================
      画面切り替え
@@ -1382,7 +1385,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
     $('resultLinks').innerHTML='新しく繋がった本数　<b>'+newLinks(P)+'</b>本';
     show('result');
   }
-  $('resultHome').addEventListener('click', function(){ show('home'); });
+  $('resultHome').addEventListener('click', function(){ if(DO){ backToKasenbu(); return; } show('home'); });
 
   /* =====================================================
      3. カード／4. コレクション
@@ -1780,12 +1783,12 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
     talk(log, 't', esc(t), 1200, run.timers).then(function(){
       if(CT!==run) return;
       $('ctN').textContent='';
-      log.insertAdjacentHTML('beforeend', '<button type="button" class="btn primary ct-end">コレクションに戻る</button>');
+      log.insertAdjacentHTML('beforeend', '<button type="button" class="btn primary ct-end">'+(DO ? '下線部へ戻る' : 'コレクションに戻る')+'</button>');
       var b=log.lastElementChild; scrollEnd(b);
       b.addEventListener('click', ctClose);
     });
   }
-  function ctClose(){ ctStop(); renderCollection(); show('collection'); }
+  function ctClose(){ ctStop(); if(DO){ backToKasenbu(); return; } renderCollection(); show('collection'); }
   $('ctBtn').addEventListener('click', startCollTest);
   $('ctClose').addEventListener('click', ctClose);
 
@@ -2040,8 +2043,8 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
   $('czText').addEventListener('keydown', holeTap);
   $('clozeBtn').addEventListener('click', startCloze);
   $('czNext').addEventListener('click', function(){ closeEssayCard(); startCloze(); });
-  $('czHome').addEventListener('click', function(){ CZ=null; closeEssayCard(); show('home'); });
-  $('clozeClose').addEventListener('click', function(){ CZ=null; closeEssayCard(); show('home'); });
+  $('czHome').addEventListener('click', function(){ CZ=null; closeEssayCard(); if(DO){ backToKasenbu(); return; } show('home'); });
+  $('clozeClose').addEventListener('click', function(){ CZ=null; closeEssayCard(); if(DO){ backToKasenbu(); return; } show('home'); });
 
   /* =====================================================
      6. 記述練習：124語からランダムに1語、200字で説明（本番の共通問題(2)と同じ字数） → 3観点の指摘と「次に足すなら」
@@ -2325,6 +2328,13 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
     }
     save();
     show('home');
+    if(DO){
+      if(DO==='open' && pack.classList.contains('ready')) tapPack();
+      else if(DO==='ctest' && Object.keys(S.owned).some(function(id){ return BYID[id]; })) startCollTest();
+      else if(DO==='cloze') startCloze();
+      else DO='';
+      if(DO){ $('czHome').textContent='下線部へ戻る'; $('resultHome').textContent='下線部へ戻る'; }
+    }
   });
   document.addEventListener('visibilitychange', function(){ if(!document.hidden && current==='home') renderHome(); });
 

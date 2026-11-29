@@ -690,12 +690,32 @@ function showSummary() {
     ${win ? `<p class="reward">単語カードのパック ＋${perfect ? '2（無傷のおまけ ＋1）' : '1'}</p>` : ''}
     <div class="sensei-say"><span class="av">先</span><p>${esc(session.say)}</p></div>
     ${changesHTML(changes)}
+    ${termDayHTML()}
     <ul class="plain">${r.map((x, i) => `<li>${x.ok ? '○' : '×'}　形式${x.fmt}　<span class="muted">${x.sid}</span>${!x.ok && x.info && canAsk(byId(x.sid)) ? `　<button class="link ask" data-ask="${i}">Claude先生に聞く</button>` : ''}</li>`).join('')}</ul>`,
     `<button class="btn" id="again">もう一度対戦</button><button class="btn sub" id="story">今日の戦績（ストーリー用）</button><button class="btn sub" id="home">ホーム</button>`);
   document.getElementById('again').onclick = startSession;
   document.getElementById('home').onclick = showHome;
   document.getElementById('story').onclick = showStory;
   $app.querySelectorAll('[data-ask]').forEach(el => el.onclick = () => showSensei(r[+el.dataset.ask]));
+  bindTermDay();
+}
+/** 用語の日課（docs/SENMON.md 2.）：今日の5問のあとに1つだけ。行くかとばすかで、その日はもう出さない */
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function bunkaState() { try { return JSON.parse(localStorage.getItem('bunka:state.v1')); } catch { return null; } }
+function termDayHTML() {
+  if (state.termDay === dayKey()) return '';
+  const b = bunkaState(), task = L.termTask(b), ago = L.mockAgo(b);
+  const nudge = ago == null ? '模擬セット（紙）はまだ一度もしていない。家で、紙と40分があるときに。'
+    : ago >= L.MOCK_NUDGE_DAYS ? `模擬セット（紙）は${ago}日していない。家で、紙と40分があるときに。` : '';
+  return `<div class="termday"><h2>用語の日課</h2><p>${L.TERM_TASKS[task]}</p>
+    <button class="btn sub" id="termGo" data-task="${task}">用語カードへ</button>
+    <button class="link" id="termSkip">今日はとばす</button>${nudge ? `<p class="muted">${nudge}</p>` : ''}</div>`;
+}
+function bindTermDay() {
+  const go = document.getElementById('termGo'); if (!go) return;
+  const done = () => { state.termDay = dayKey(); save(); };
+  go.onclick = () => { done(); location.href = `bunka/?do=${go.dataset.task}`; };
+  document.getElementById('termSkip').onclick = () => { done(); document.querySelector('.termday')?.remove(); };
 }
 /** 結果画面から開く先生の画面：文の解析を上に、会話を下に */
 function showSensei(res) {

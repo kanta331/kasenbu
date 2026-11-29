@@ -672,3 +672,24 @@ export function readBackup(obj) {
   return { state: st, local, summary: { at: obj.at, answers: st.log.length, battles: (st.battles ?? []).length, skills: Math.min(st.lessons?.next ?? 0, SKILL_FITS.length), defeated: defeatedCount({ bosses: st.bosses ?? {} }), cards, terms } };
 }
 export const backupSummaryText = m => `${m.at ? m.at.slice(0, 10) + ' の記録　' : ''}解いた数 ${m.answers}・対戦 ${m.battles}・技 ${m.skills}・撃破 ${m.defeated}・単語カード ${m.cards}枚・用語カード ${m.terms ?? 0}枚`;
+
+// ---- 用語の日課（docs/SENMON.md 2.）：今日の5問のあとに、中の用語カードでやることを1つだけ決める ----
+// 電車で片手でできるものだけ。模擬セット（紙）は家でやるので日課にはせず、間が空いたら一言だけ添える。
+// b は用語カードの記録（localStorage 'bunka:state.v1'）。ゲージの決まりは単語カードと同じ（6時間で1パック）
+export const TERM_TASKS = {
+  open: 'パックを開ける（5枚）',
+  ctest: 'コレクションテスト（キラの語を覚え直す）',
+  cloze: '穴埋め（説明文の5つの穴）',
+};
+export function termTask(b, now = Date.now()) {
+  if (!b || b.v !== 1) return 'open';                 // まだ一度も開いていない＝初期の2パックがある
+  if (packReady(b, now)) return 'open';
+  if (Object.values(b.owned ?? {}).some(o => o && o.kira)) return 'ctest';
+  return 'cloze';
+}
+/** 最後に模擬セットをしてからの日数。一度もなければ null */
+export function mockAgo(b, now = Date.now()) {
+  const last = (b?.mocks ?? []).at(-1);
+  return last?.at ? Math.floor((now - last.at) / 864e5) : null;
+}
+export const MOCK_NUDGE_DAYS = 7;

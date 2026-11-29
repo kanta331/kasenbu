@@ -511,6 +511,19 @@ test('図鑑：卒業した文だけ、型が多いほどレア、封印の年�
   assert.equal(col[0].rarity, 3); assert.equal(col[1].rarity, 2);
 });
 
+// ---- 用語の日課 ----
+test('用語の日課：パック→キラがあればコレクションテスト→穴埋め', () => {
+  const now = Date.UTC(2026, 11, 1), H = 3600e3;
+  assert.equal(L.termTask(null, now), 'open');
+  const b = { v: 1, owned: { a: { kira: false } }, charge: 0, chargeAt: now };
+  assert.equal(L.termTask(b, now), 'cloze');
+  assert.equal(L.termTask({ ...b, owned: { a: { kira: true } } }, now), 'ctest');
+  assert.equal(L.termTask({ ...b, chargeAt: now - 6 * H }, now), 'open');
+  assert.equal(L.termTask({ ...b, pending: { cards: [{ id: 'a' }] } }, now), 'open');
+  assert.equal(L.mockAgo(b, now), null);
+  assert.equal(L.mockAgo({ mocks: [{ at: now - 3 * 864e5 - 1 }] }, now), 3);
+});
+
 // ---- 記録の書き出し・読み込み ----
 test('記録：APIキーと関係ない鍵は入れない。読み込みで確かめる', () => {
   const st = { ...L.emptyState(), log: [{ sid: 'a', fmt: 'A', ok: true }], battles: [{ win: true }], lessons: { next: 3 } };
