@@ -545,6 +545,8 @@ body{
 .ct-end{ align-self:center; margin-top:14px; }
 .tile .lrn{ font-style:normal; font-size:9.5px; color:var(--hint); line-height:1.3; }
 .to-kasenbu{ position:fixed; z-index:5; top:calc(env(safe-area-inset-top,0px) + 4px); left:8px; padding:8px 6px; font-size:14px; color:var(--muted); text-decoration:underline; font-family:-apple-system,"Hiragino Sans",system-ui,sans-serif; }
+/* 各画面の左上には×があるので、戻る印はホームでだけ出す */
+body:has(#home:not(.on)) .to-kasenbu{ display:none; }
 </style>
 </head>
 <body>

@@ -1,6 +1,6 @@
 /* オフライン用。アプリ本体とデータは先に保存し、開くたびに裏で新しいものに入れ替える。
    中身を更新して公開するときは VERSION を上げる。 */
-var VERSION = 'v17';
+var VERSION = 'v18';
 var CACHE = 'kbunka-' + VERSION;   // 下線部の中の版。元の bunka-cards（'bunka-'）と分ける
 var SHELL = [
   './',
@@ -9,6 +9,7 @@ var SHELL = [
   'aliases.json',
   'cloze.json',
   'dialogues.json',
+  'fields.json',
   'figure.js',
   'figure.css',
   'icons/icon-192.png',

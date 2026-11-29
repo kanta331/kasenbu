@@ -319,6 +319,35 @@ body{
 .cz-end[hidden]{ display:none; }
 .btn.nokey{ color:var(--hint); background:var(--face2); border-style:dashed; }
 
+/* 模擬セット（紙に書く。ここは時計と自己採点だけ） */
+.home-mock{ margin-top:10px; }
+#mock{ justify-content:flex-start; overflow-y:auto; padding-top:calc(env(safe-area-inset-top,0px) + 64px); }
+.mk{ width:min(100%,380px); display:flex; flex-direction:column; gap:12px; padding-bottom:28px; }
+.mk h2{ margin:0; text-align:center; font-family:var(--mincho); font-weight:600; font-size:22px; }
+.mk p{ margin:0; font-size:14px; line-height:1.75; color:var(--onbg2); }
+.mk .c{ text-align:center; }
+.mk-clock{ text-align:center; font-size:46px; font-variant-numeric:tabular-nums; }
+.mk-clock.over{ color:#c0392b; }
+.mk-terms{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.mk-term{ width:100%; text-align:left; background:var(--face); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font:inherit; font-family:var(--mincho); font-size:17px; line-height:1.45; }
+button.mk-term{ appearance:none; cursor:pointer; }
+button.mk-term[aria-pressed="true"]{ background:var(--frame); border-color:var(--frame); color:#fff; }
+.mk-body{ background:var(--face); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.85; }
+.mk-q{ display:flex; align-items:center; gap:10px; font-size:14px; line-height:1.5; }
+.mk-q span{ flex:1; }
+.mk-yn{ display:flex; gap:6px; flex:none; }
+.mk-yn button{ appearance:none; font:inherit; font-size:14px; padding:8px 14px; border-radius:18px; border:1px solid var(--line); background:var(--face); color:var(--ink); cursor:pointer; }
+.mk-yn button[aria-pressed="true"]{ background:var(--frame); border-color:var(--frame); color:#fff; }
+.mk-row{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.mk-years{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+.mk-years .link{ border:1px solid var(--line); border-radius:16px; padding:6px 12px; color:var(--onbg); background:var(--face); }
+.mk-score{ text-align:center; font-size:36px; font-variant-numeric:tabular-nums; }
+.mk-score small{ display:block; font-size:14px; color:var(--onbg2); }
+.mk details{ background:var(--face); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:10px 14px; font-size:14px; line-height:1.85; }
+.mk summary{ cursor:pointer; display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-family:var(--mincho); font-size:16px; }
+.mk summary small{ font-family:-apple-system,"Hiragino Sans",system-ui,sans-serif; font-size:12px; color:var(--hint); white-space:nowrap; letter-spacing:.05em; }
+.mk details p{ margin-top:8px; color:var(--ink); }
+
 /* 記述練習 */
 #essay{ justify-content:flex-start; overflow-y:auto; padding-top:calc(env(safe-area-inset-top,0px) + 64px); }
 .es-q{ width:min(100%,380px); margin:10px 0 14px; text-align:center; line-height:1.5; }
@@ -488,6 +517,8 @@ body{
 .q-opts .btn.term{ font-family:var(--mincho); font-weight:600; font-size:17px; }
 .q-opts .btn.desc{ font-size:13.5px; line-height:1.6; padding:11px 16px; }
 .to-kasenbu{ position:fixed; z-index:5; top:calc(env(safe-area-inset-top,0px) + 4px); left:8px; padding:8px 6px; font-size:14px; color:var(--muted); text-decoration:underline; font-family:-apple-system,"Hiragino Sans",system-ui,sans-serif; }
+/* 各画面の左上には×があるので、戻る印はホームでだけ出す */
+body:has(#home:not(.on)) .to-kasenbu{ display:none; }
 </style>
 </head>
 <body>
@@ -510,6 +541,7 @@ body{
     <button type="button" class="btn" id="clozeBtn">穴埋め</button>
     <button type="button" class="btn" id="essayBtn">記述</button>
   </div>
+  <div class="home-btns home-mock"><button type="button" class="btn" id="mockBtn">模擬セット（紙）</button></div>
   <div class="home-foot"><button type="button" class="link" id="collBtn"></button></div>
 </section>
 
@@ -612,7 +644,7 @@ body{
   <div class="es-hint" id="esHint" hidden></div>
   <div class="es-box">
     <textarea id="esText" placeholder="ここに書く" aria-label="答案"></textarea>
-    <div class="es-meta"><span id="esCount">0 / 300字</span><button type="button" class="btn primary" id="esSend">送る</button></div>
+    <div class="es-meta"><span id="esCount">0 / 200字</span><button type="button" class="btn primary" id="esSend">送る</button></div>
   </div>
   <div class="es-out" id="esOut" aria-live="polite"></div>
   <div class="es-end" id="esEnd" hidden>
@@ -627,6 +659,13 @@ body{
   <div class="stage" id="esCardStage"></div>
   <div class="hint">タップで裏面　／　長押しで説明</div>
 </div>
+
+<!-- 7. 模擬セット（紙）：本番の共通問題(2)と同じ形 -->
+<section class="screen" id="mock">
+  <button type="button" class="x" id="mockClose" aria-label="ホームへ">×</button>
+  <div class="q-dir">模擬セット</div>
+  <div class="mk" id="mk"></div>
+</section>
 
 <section class="screen" id="quizEnd">
   <div class="q-end" id="qEndPts"></div>
@@ -1150,7 +1189,7 @@ body{
   /* =====================================================
      画面切り替え
      ===================================================== */
-  var screens=['home','open','result','viewer','collection','quiz','quizEnd','essay','cloze','ctest'];
+  var screens=['home','open','result','viewer','collection','quiz','quizEnd','essay','cloze','ctest','mock'];
   var current=null, homeTimer=0;
   function show(name){
     screens.forEach(function(s){ document.getElementById(s).classList.toggle('on', s===name); });
@@ -1185,6 +1224,7 @@ body{
     pack.setAttribute('aria-label', 'パック。'+$('homeStatus').textContent);
     var owned=Object.keys(S.owned).length;
     $('collBtn').textContent='コレクション　'+owned+'枚';
+    $('mockBtn').textContent=S.mockRun ? '模擬セット（続き）' : '模擬セット（紙）';
   }
   function tapPack(){
     if(!pack.classList.contains('ready')) return;
@@ -2004,10 +2044,10 @@ body{
   $('clozeClose').addEventListener('click', function(){ CZ=null; closeEssayCard(); show('home'); });
 
   /* =====================================================
-     6. 記述練習：124語からランダムに1語、300字で説明 → 3観点の指摘と「次に足すなら」
+     6. 記述練習：124語からランダムに1語、200字で説明（本番の共通問題(2)と同じ字数） → 3観点の指摘と「次に足すなら」
         模範解答や書き直しは出さない。答案と指摘は bunka:essays に残す
      ===================================================== */
-  var ESSAYS='bunka:essays', ESSAY_LEN=300, ASPECTS=['定義の正確さ','事実（制度・年代・人名など）','つながり'];
+  var ESSAYS='bunka:essays', ESSAY_LEN=200, ASPECTS=['定義の正確さ','事実（制度・年代・人名など）','つながり'];
   function loadEssays(){ try{ var a=JSON.parse(localStorage.getItem(ESSAYS)); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
   function saveEssays(a){ try{ localStorage.setItem(ESSAYS, JSON.stringify(a)); }catch(e){} }
 
@@ -2133,6 +2173,135 @@ body{
   $('quizEndHome').addEventListener('click', function(){ show('home'); });
 
   /* =====================================================
+     7. 模擬セット（紙）：本番の共通問題(2)と同じ形（docs/SENMON.md）。
+        10語から5語を選び、各200字程度で紙に書く。ここは時計と自己採点だけで、API は使わない。
+        10語は過去5年の配分にならい、分野（fields.json）ごとに引く。分野は配分にだけ使う（絞り込み・検索・レアリティには使わない）。
+        過去の年度の10語（exam.years）でも解ける。
+        途中は S.mockRun（閉じても続きから）、記録は S.mocks（書き出しに含まれる）。
+        自己採点で「定義」を落とした語・1点以下の語は、持っていればキラに戻す。3点の語は1ポイント
+     ===================================================== */
+  var FIELDS={};
+  var FIELD_NAME={ digital:'デジタル・情報', place:'施設・場所・時事', law:'法律・制度', hist:'歴史・芸術・人物', concept:'概念', book:'書物・記録' };
+  var MOCK_QUOTA={ digital:2, place:2, law:2, hist:2, concept:1, book:1 };
+  var MOCK_N=10, MOCK_PICK=5, MOCK_SEC=40*60, MOCK_KEEP=60, MOCK_YEARS=[2022,2023,2024,2025,2026];
+  var MOCK_CHECK=['定義：何であるかを1文で書いた','事実：年代・固有名・制度名のどれかを正しく書いた','意義：なぜ論点になるのかを書いた'];
+  var mockTick=0;
+
+  function mmss(sec){ sec=Math.max(0, Math.round(sec)); return Math.floor(sec/60)+':'+('0'+sec%60).slice(-2); }
+  function composeMock(){
+    var pool={}, ids=[];
+    APPROVED.forEach(function(c){ var f=FIELDS[c.id]; if(f) (pool[f]=pool[f]||[]).push(c.id); });
+    Object.keys(MOCK_QUOTA).forEach(function(f){ ids=ids.concat(shuffle(pool[f]||[]).slice(0, MOCK_QUOTA[f])); });
+    var rest=shuffle(APPROVED.map(function(c){ return c.id; }).filter(function(id){ return ids.indexOf(id)<0; }));
+    while(ids.length<MOCK_N && rest.length) ids.push(rest.pop());
+    return shuffle(ids);
+  }
+  function yearIds(y){ return APPROVED.filter(function(c){ return (c.exam.years||[]).indexOf(y)>=0; }).map(function(c){ return c.id; }); }
+  function startMock(kind){
+    var ids=kind==='mock' ? composeMock() : yearIds(+kind);
+    if(ids.length<MOCK_PICK) return;
+    S.mockRun={ label:kind==='mock' ? '模擬' : kind+'年度', ids:ids, start:Date.now(), end:null, wrote:null, marks:{} };
+    save(); openMock();
+  }
+  function openMock(){ show('mock'); renderMock(); $('mock').scrollTop=0; }
+  function bind(sel, fn){ Array.prototype.forEach.call($('mk').querySelectorAll(sel), function(b){ b.addEventListener('click', function(){ fn(b); }); }); }
+
+  function renderMock(){
+    clearInterval(mockTick);
+    var R=S.mockRun, el=$('mk');
+    /* 入口 */
+    if(!R){
+      var log=S.mocks||[], last=log[log.length-1];
+      el.innerHTML='<h2>10語から5語、各200字</h2>'
+        +'<p>本番の共通問題(2)と同じ形。紙と鉛筆を用意する。始めると10語が出るので、5語を選んで1語200字程度で紙に書く。時計の目安は'+(MOCK_SEC/60)+'分（150分のうち論述2問に50分ずつ、見直し10分を残す配分）。</p>'
+        +'<div class="mk-row"><button type="button" class="btn primary" data-start="mock">始める</button></div>'
+        +'<p class="c">過去の年度の10語で解く</p>'
+        +'<div class="mk-years">'+MOCK_YEARS.map(function(y){ return '<button type="button" class="link" data-start="'+y+'">'+y+'</button>'; }).join('')+'</div>'
+        +(last ? '<p class="c">これまで '+log.length+' 回　前回 '+esc(last.label)+' '+last.score+' / '+last.wrote.length*3+'（'+mmss(last.sec)+'）</p>' : '');
+      bind('[data-start]', function(b){ startMock(b.getAttribute('data-start')); });
+      return;
+    }
+    /* 書いている間：時計と10語だけ */
+    if(!R.end){
+      el.innerHTML='<div class="mk-clock" id="mkClock"></div>'
+        +'<p class="c">'+esc(R.label)+'　つぎの'+R.ids.length+'項目から'+MOCK_PICK+'項目を選択し、それぞれを200字程度で説明しなさい。</p>'
+        +'<ul class="mk-terms">'+R.ids.map(function(id){ return '<li class="mk-term">'+esc(BYID[id].term)+'</li>'; }).join('')+'</ul>'
+        +'<div class="mk-row"><button type="button" class="btn primary" id="mkEnd">書き終えた</button></div>'
+        +'<div class="mk-row"><button type="button" class="link" id="mkDrop">このセットをやめる</button></div>';
+      var clock=function(){
+        var c=$('mkClock'); if(!c) return clearInterval(mockTick);
+        var left=MOCK_SEC-(Date.now()-R.start)/1000;
+        c.textContent=left>=0 ? mmss(left) : '+'+mmss(-left);
+        c.classList.toggle('over', left<0);
+      };
+      clock(); mockTick=setInterval(clock, 1000);
+      $('mkEnd').addEventListener('click', function(){ R.end=Date.now(); save(); renderMock(); $('mock').scrollTop=0; });
+      $('mkDrop').addEventListener('click', function(){ if(!confirm('このセットを捨てます')) return; S.mockRun=null; save(); renderMock(); });
+      return;
+    }
+    /* 書いた語を選ぶ */
+    if(!R.wrote){
+      var pick=[];
+      el.innerHTML='<h2>書いた語は？</h2><p class="c">所要 '+mmss((R.end-R.start)/1000)+'。紙に書いた語をタップ（'+MOCK_PICK+'語まで）</p>'
+        +'<ul class="mk-terms">'+R.ids.map(function(id){ return '<li><button type="button" class="mk-term" aria-pressed="false" data-id="'+esc(id)+'">'+esc(BYID[id].term)+'</button></li>'; }).join('')+'</ul>'
+        +'<div class="mk-row"><button type="button" class="btn primary" id="mkGo" disabled>自己採点へ</button></div>';
+      bind('[data-id]', function(b){
+        var id=b.getAttribute('data-id'), i=pick.indexOf(id);
+        if(i>=0) pick.splice(i,1); else if(pick.length<MOCK_PICK) pick.push(id); else return;
+        b.setAttribute('aria-pressed', pick.indexOf(id)>=0 ? 'true' : 'false');
+        $('mkGo').disabled=!pick.length;
+      });
+      $('mkGo').addEventListener('click', function(){
+        R.wrote=R.ids.filter(function(id){ return pick.indexOf(id)>=0; }); R.marks={}; save(); renderMock(); $('mock').scrollTop=0;
+      });
+      return;
+    }
+    /* 自己採点：1語ずつ、カードの説明全文と紙の答案を見比べる */
+    var todo=R.wrote.filter(function(id){ return !R.marks[id]; });
+    if(todo.length){
+      var id=todo[0], c=BYID[id], m=[null,null,null];
+      el.innerHTML='<p class="c">自己採点 '+(R.wrote.length-todo.length+1)+' / '+R.wrote.length+'</p>'
+        +'<h2>'+esc(c.term)+'</h2>'
+        +'<div class="mk-body">'+esc(c.body)+'</div>'
+        +'<p>紙の答案と上の説明を見比べる。</p>'
+        +MOCK_CHECK.map(function(q,i){ return '<div class="mk-q"><span>'+q+'</span><span class="mk-yn"><button type="button" data-q="'+i+'" data-v="1" aria-pressed="false">はい</button><button type="button" data-q="'+i+'" data-v="0" aria-pressed="false">いいえ</button></span></div>'; }).join('')
+        +'<div class="mk-row"><button type="button" class="btn primary" id="mkNext" disabled>次へ</button></div>';
+      bind('[data-q]', function(b){
+        var q=+b.getAttribute('data-q'); m[q]=b.getAttribute('data-v')==='1';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-q="'+q+'"]'), function(o){ o.setAttribute('aria-pressed', o===b ? 'true' : 'false'); });
+        $('mkNext').disabled=m.indexOf(null)>=0;
+      });
+      $('mkNext').addEventListener('click', function(){ R.marks[id]=m; save(); renderMock(); $('mock').scrollTop=0; });
+      return;
+    }
+    /* 結果 */
+    var sec=Math.round((R.end-R.start)/1000), score=0, pts=0, kira=[];
+    R.wrote.forEach(function(id){
+      var mk=R.marks[id], n=mk.filter(Boolean).length, o=S.owned[id];
+      score+=n; if(n===3) pts++;
+      if((!mk[0] || n<=1) && o && !o.kira){ o.kira=true; kira.push(BYID[id].term); }
+    });
+    S.points+=pts;
+    S.mocks=(S.mocks||[]).concat([{ at:R.end, label:R.label, ids:R.ids, wrote:R.wrote, marks:R.marks, sec:sec, score:score }]).slice(-MOCK_KEEP);
+    S.mockRun=null; save();
+    var item=function(id, mk){
+      return '<details><summary>'+esc(BYID[id].term)+'<small>'+esc(FIELD_NAME[FIELDS[id]]||'')+(mk ? '　'+mk.map(function(v){ return v ? '○' : '×'; }).join('') : '')+'</small></summary><p>'+esc(BYID[id].body)+'</p></details>';
+    };
+    var skip=R.ids.filter(function(id){ return R.wrote.indexOf(id)<0; });
+    el.innerHTML='<h2>'+esc(R.label)+'の結果</h2>'
+      +'<div class="mk-score">'+score+' / '+R.wrote.length*3+'<small>所要 '+mmss(sec)+(sec>MOCK_SEC ? '（目安より '+mmss(sec-MOCK_SEC)+' 長い）' : '')+'</small></div>'
+      +(R.wrote.length<MOCK_PICK ? '<p class="c">書いたのは '+R.wrote.length+' 語（本番は'+MOCK_PICK+'語）</p>' : '')
+      +(pts ? '<p class="c">'+pts+'ポイント</p>' : '')
+      +(kira.length ? '<p class="c">キラに戻した語：'+kira.map(esc).join('、')+'</p>' : '')
+      +'<p>書いた語（○×は左から 定義・事実・意義）</p>'+R.wrote.map(function(id){ return item(id, R.marks[id]); }).join('')
+      +(skip.length ? '<p>選ばなかった語</p>'+skip.map(function(id){ return item(id); }).join('') : '')
+      +'<div class="mk-row"><button type="button" class="btn primary" id="mkHome">ホームへ</button></div>';
+    $('mkHome').addEventListener('click', function(){ show('home'); });
+  }
+  $('mockBtn').addEventListener('click', openMock);
+  $('mockClose').addEventListener('click', function(){ clearInterval(mockTick); show('home'); });
+
+  /* =====================================================
      起動
      ===================================================== */
   S=load();
@@ -2140,12 +2309,15 @@ body{
     fetch('cards.json').then(function(r){ return r.json(); }),
     fetch('aliases.json').then(function(r){ return r.json(); }),
     fetch('cloze.json').then(function(r){ return r.json(); }).catch(function(){ return {}; }),
-    fetch('dialogues.json').then(function(r){ return r.json(); }).catch(function(){ return {}; })
+    fetch('dialogues.json').then(function(r){ return r.json(); }).catch(function(){ return {}; }),
+    fetch('fields.json').then(function(r){ return r.json(); }).catch(function(){ return {}; })
   ]).then(function(res){
-    CARDS=res[0]; ALIASES=res[1]; CLOZE=res[2]||{}; DIALOGS=res[3]||{};
+    CARDS=res[0]; ALIASES=res[1]; CLOZE=res[2]||{}; DIALOGS=res[3]||{}; FIELDS=res[4]||{};
     CARDS.forEach(function(c){ BYID[c.id]=c; });
     buildNeighbors();
     APPROVED=CARDS.filter(function(c){ return c.status==='approved'; });
+    /* 途中の模擬セットに、なくなった語があれば捨てる */
+    if(S.mockRun && !(S.mockRun.ids||[]).every(function(id){ return BYID[id]; })) S.mockRun=null;
     /* 承認が取り消された語が開封途中のパックにあれば外す */
     if(S.pending){
       S.pending.cards=S.pending.cards.filter(function(e){ return BYID[e.id]; });
