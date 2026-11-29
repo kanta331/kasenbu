@@ -348,6 +348,23 @@ button.mk-term[aria-pressed="true"]{ background:var(--frame); border-color:var(-
 .mk summary small{ font-family:-apple-system,"Hiragino Sans",system-ui,sans-serif; font-size:12px; color:var(--hint); white-space:nowrap; letter-spacing:.05em; }
 .mk details p{ margin-top:8px; color:var(--ink); }
 
+/* 論述（紙）：英語のボス戦と同じく、紙に書いてチェックポイントで自己採点 */
+#ron{ justify-content:flex-start; overflow-y:auto; padding-top:calc(env(safe-area-inset-top,0px) + 64px); }
+.rn-row{ width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; appearance:none; cursor:pointer; background:var(--face); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font:inherit; font-size:15px; line-height:1.45; }
+.rn-row b{ font-family:var(--mincho); font-weight:600; }
+.rn-row small{ font-size:12px; color:var(--hint); white-space:nowrap; }
+.rn-row small.win{ color:var(--gold); }
+.rn-q{ white-space:pre-line; font-family:var(--mincho); font-size:16px; line-height:1.9; }
+.rn-chips{ display:flex; flex-wrap:wrap; gap:6px; }
+.rn-chip{ appearance:none; font:inherit; font-size:14px; line-height:1.35; padding:7px 12px; border-radius:16px; border:1px solid var(--line); background:var(--face); color:var(--ink); cursor:pointer; text-align:left; }
+.rn-chip.unowned{ border-style:dashed; color:var(--hint); }
+.rn-chip[aria-pressed="true"]{ background:var(--frame); border-color:var(--frame); color:#fff; }
+.rn-chip .del{ margin-left:6px; color:inherit; opacity:.6; }
+.rn-h{ margin:8px 0 0; font-size:13px; letter-spacing:.06em; color:var(--onbg2); }
+.rn-win{ text-align:center; font-family:var(--mincho); font-weight:600; font-size:30px; color:var(--gold); }
+.rn-lose{ text-align:center; font-family:var(--mincho); font-weight:600; font-size:26px; }
+.rn-miss{ margin:0; padding-left:1.2em; font-size:14px; line-height:1.75; color:var(--onbg); }
+
 /* 記述練習 */
 #essay{ justify-content:flex-start; overflow-y:auto; padding-top:calc(env(safe-area-inset-top,0px) + 64px); }
 .es-q{ width:min(100%,380px); margin:10px 0 14px; text-align:center; line-height:1.5; }
@@ -541,7 +558,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
     <button type="button" class="btn" id="clozeBtn">穴埋め</button>
     <button type="button" class="btn" id="essayBtn">記述</button>
   </div>
-  <div class="home-btns home-mock"><button type="button" class="btn" id="mockBtn">模擬セット（紙）</button></div>
+  <div class="home-btns home-mock"><button type="button" class="btn" id="mockBtn">模擬セット（紙）</button><button type="button" class="btn" id="ronBtn">論述（紙）</button></div>
   <div class="home-foot"><button type="button" class="link" id="collBtn"></button></div>
 </section>
 
@@ -665,6 +682,13 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
   <button type="button" class="x" id="mockClose" aria-label="ホームへ">×</button>
   <div class="q-dir">模擬セット</div>
   <div class="mk" id="mk"></div>
+</section>
+
+<!-- 8. 論述（紙）：過去5年の論述10問 -->
+<section class="screen" id="ron">
+  <button type="button" class="x" id="ronClose" aria-label="戻る">×</button>
+  <div class="q-dir">論述</div>
+  <div class="mk" id="rn"></div>
 </section>
 
 <section class="screen" id="quizEnd">
@@ -1192,7 +1216,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
   /* =====================================================
      画面切り替え
      ===================================================== */
-  var screens=['home','open','result','viewer','collection','quiz','quizEnd','essay','cloze','ctest','mock'];
+  var screens=['home','open','result','viewer','collection','quiz','quizEnd','essay','cloze','ctest','mock','ron'];
   var current=null, homeTimer=0;
   function show(name){
     screens.forEach(function(s){ document.getElementById(s).classList.toggle('on', s===name); });
@@ -1227,7 +1251,8 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
     pack.setAttribute('aria-label', 'パック。'+$('homeStatus').textContent);
     var owned=Object.keys(S.owned).length;
     $('collBtn').textContent='コレクション　'+owned+'枚';
-    $('mockBtn').textContent=S.mockRun ? '模擬セット（続き）' : '模擬セット（紙）';
+    $('mockBtn').textContent=S.mockRun ? '模擬（続き）' : '模擬セット（紙）';
+    $('ronBtn').textContent=S.ronRun ? '論述（続き）' : '論述（紙）';
   }
   function tapPack(){
     if(!pack.classList.contains('ready')) return;
@@ -2303,6 +2328,176 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
   }
   $('mockBtn').addEventListener('click', openMock);
   $('mockClose').addEventListener('click', function(){ clearInterval(mockTick); show('home'); });
+
+  /* =====================================================
+     8. 論述（紙）：専門科目の論述10問（共通(1)と文化経営(3)の5年分。docs/SENMON.md 3.）。
+        英語のボス戦と同じ作り：紙に書く → 50分の時計 → チェックポイントを はい／いいえ。
+        core の項目がすべて「はい」で、50分以内なら撃破。
+        始める前に、用語カード3枚と具体例2つ（ネタ帳）を持ち込み、書いたあとで使えたかを振り返る。
+        問題文は過去問なので公開しない。下線部のコンテンツ（IndexedDB 'kasenbu' の content.essays）から読む。
+        途中は S.ronRun、記録は S.ron（書き出しに含まれる）。ネタ帳は bunka:neta（この端末と、下線部の記録の書き出しにだけ）
+     ===================================================== */
+  var RON=[], RON_SEC=50*60, RON_CARDS=3, RON_NETA=2, NETA='bunka:neta';
+  function loadNeta(){ try{ var a=JSON.parse(localStorage.getItem(NETA)); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+  function saveNeta(a){ try{ localStorage.setItem(NETA, JSON.stringify(a)); }catch(e){} }
+  function loadRonContent(){
+    return new Promise(function(res){
+      try{
+        var r=indexedDB.open('kasenbu', 1);
+        r.onupgradeneeded=function(){ r.result.createObjectStore('kv'); };
+        r.onerror=function(){ res([]); };
+        r.onsuccess=function(){
+          try{
+            var g=r.result.transaction('kv','readonly').objectStore('kv').get('content');
+            g.onsuccess=function(){ var c=g.result; res(c && Array.isArray(c.essays) ? c.essays : []); };
+            g.onerror=function(){ res([]); };
+          }catch(e){ res([]); }
+        };
+      }catch(e){ res([]); }
+    });
+  }
+  function ronById(id){ return RON.filter(function(q){ return q.id===id; })[0]; }
+  function rbind(sel, fn){ Array.prototype.forEach.call($('rn').querySelectorAll(sel), function(b){ b.addEventListener('click', function(e){ fn(b, e); }); }); }
+  var ronTick=0;
+  function openRon(){
+    loadRonContent().then(function(list){
+      RON=list; if(S.ronRun && !ronById(S.ronRun.id)) S.ronRun=null;
+      show('ron'); renderRon(); $('ron').scrollTop=0;
+    });
+  }
+  function ronStatus(id){
+    var r=(S.ron||{})[id];
+    if(!r || !r.tries.length) return '<small>未挑戦</small>';
+    return r.win ? '<small class="win">撃破</small>' : '<small>挑戦済み '+r.tries.length+'回</small>';
+  }
+  function renderRon(view){
+    clearInterval(ronTick);
+    var el=$('rn'), R=S.ronRun;
+    if(!RON.length){
+      el.innerHTML='<h2>論述10問</h2><p>問題文は下線部のコンテンツに入っています。下線部の「書き出し」→「コンテンツを入れ替える」で、新しいコンテンツ（kasenbu-content.json）を読み込むと出ます。</p>';
+      return;
+    }
+    if(!R && !view){
+      var win=RON.filter(function(q){ return (S.ron||{})[q.id] && S.ron[q.id].win; }).length;
+      el.innerHTML='<h2>論述10問　撃破 '+win+' / '+RON.length+'</h2>'
+        +'<p>紙に書いて、時計は'+(RON_SEC/60)+'分。書き終えたらチェックポイントで自己採点する。太字の項目がすべて「はい」で、時間内なら撃破。</p>'
+        +RON.map(function(q){ return '<button type="button" class="rn-row" data-q="'+esc(q.id)+'"><b>'+q.year+'年度　'+esc(q.part)+'</b>'+ronStatus(q.id)+'</button>'; }).join('');
+      rbind('[data-q]', function(b){ renderRon({ intro:b.getAttribute('data-q'), cards:[], neta:[] }); $('ron').scrollTop=0; });
+      return;
+    }
+    /* 選出：問題文を読んで、カード3枚と具体例2つを持ち込む */
+    if(!R){
+      var q=ronById(view.intro), neta=loadNeta();
+      el.innerHTML='<h2>'+q.year+'年度　'+esc(q.part)+'</h2>'
+        +'<div class="mk-body rn-q">'+esc(q.text)+'</div>'
+        +'<p class="rn-h">持ち込むカード（'+RON_CARDS+'枚まで）</p>'
+        +'<div class="rn-chips">'+q.cards.filter(function(id){ return BYID[id]; }).map(function(id){
+            return '<button type="button" class="rn-chip'+(S.owned[id] ? '' : ' unowned')+'" data-card="'+esc(id)+'" aria-pressed="'+(view.cards.indexOf(id)>=0)+'">'+esc(BYID[id].term)+'</button>'; }).join('')+'</div>'
+        +'<p>点線は、まだ持っていないカード。</p>'
+        +'<p class="rn-h">持ち込む具体例（ネタ帳から'+RON_NETA+'つまで）</p>'
+        +'<div class="rn-chips">'+neta.map(function(t,i){
+            return '<button type="button" class="rn-chip" data-neta="'+i+'" aria-pressed="'+(view.neta.indexOf(t)>=0)+'">'+esc(t)+'<span class="del" data-del="'+i+'" aria-label="消す">×</span></button>'; }).join('')
+          +'<button type="button" class="rn-chip unowned" id="rnAdd">＋ 具体例を足す</button></div>'
+        +'<p>具体例は「原爆ドーム（負の遺産）」のように、固有名で短く。</p>'
+        +'<div class="mk-row"><button type="button" class="btn primary" id="rnStart">紙と鉛筆を用意して開始</button></div>'
+        +'<div class="mk-row"><button type="button" class="link" id="rnList">一覧へ</button></div>';
+      rbind('[data-card]', function(b){
+        var id=b.getAttribute('data-card'), i=view.cards.indexOf(id);
+        if(i>=0) view.cards.splice(i,1); else if(view.cards.length<RON_CARDS) view.cards.push(id); else return;
+        b.setAttribute('aria-pressed', view.cards.indexOf(id)>=0);
+      });
+      rbind('[data-neta]', function(b, e){
+        var i=+b.getAttribute('data-neta'), t=neta[i];
+        if(e.target.closest('[data-del]')){
+          if(!confirm('「'+t+'」をネタ帳から消します')) return;
+          neta.splice(i,1); saveNeta(neta); view.neta=view.neta.filter(function(x){ return x!==t; }); renderRon(view); return;
+        }
+        var k=view.neta.indexOf(t);
+        if(k>=0) view.neta.splice(k,1); else if(view.neta.length<RON_NETA) view.neta.push(t); else return;
+        b.setAttribute('aria-pressed', view.neta.indexOf(t)>=0);
+      });
+      $('rnAdd').addEventListener('click', function(){
+        var t=(prompt('具体例（固有名で短く）')||'').trim(); if(!t) return;
+        if(neta.indexOf(t)<0){ neta.push(t); saveNeta(neta); }
+        if(view.neta.length<RON_NETA && view.neta.indexOf(t)<0) view.neta.push(t);
+        renderRon(view);
+      });
+      $('rnStart').addEventListener('click', function(){
+        S.ronRun={ id:q.id, cards:view.cards.slice(), neta:view.neta.slice(), start:Date.now(), end:null, marks:null, used:null }; save(); renderRon(); $('ron').scrollTop=0;
+      });
+      $('rnList').addEventListener('click', function(){ renderRon(); $('ron').scrollTop=0; });
+      return;
+    }
+    var Q=ronById(R.id), carried=R.cards.map(function(id){ return BYID[id] ? BYID[id].term : id; }).concat(R.neta);
+    /* 書いている間：時計・問題文・持ち込んだものの名前だけ */
+    if(!R.end){
+      el.innerHTML='<div class="mk-clock" id="rnClock"></div>'
+        +'<div class="mk-body rn-q">'+esc(Q.text)+'</div>'
+        +(carried.length ? '<p class="rn-h">持ち込み</p><div class="rn-chips">'+carried.map(function(t){ return '<span class="rn-chip">'+esc(t)+'</span>'; }).join('')+'</div>' : '')
+        +'<div class="mk-row"><button type="button" class="btn primary" id="rnEnd">書き終えた</button></div>'
+        +'<div class="mk-row"><button type="button" class="link" id="rnDrop">やめる</button></div>';
+      var clock=function(){
+        var c=$('rnClock'); if(!c) return clearInterval(ronTick);
+        var left=RON_SEC-(Date.now()-R.start)/1000;
+        c.textContent=left>=0 ? mmss(left) : '+'+mmss(-left);
+        c.classList.toggle('over', left<0);
+      };
+      clock(); ronTick=setInterval(clock, 1000);
+      $('rnEnd').addEventListener('click', function(){ R.end=Date.now(); save(); renderRon(); $('ron').scrollTop=0; });
+      $('rnDrop').addEventListener('click', function(){ if(!confirm('この挑戦をやめます（記録しない）')) return; S.ronRun=null; save(); renderRon(); });
+      return;
+    }
+    /* 自己採点：チェックポイントと、持ち込みを使えたか */
+    if(!R.marks){
+      var m=Q.checkpoints.map(function(){ return null; }), u=carried.map(function(){ return null; });
+      var yn=function(attr, i){ return '<span class="mk-yn"><button type="button" '+attr+'="'+i+'" data-v="1" aria-pressed="false">はい</button><button type="button" '+attr+'="'+i+'" data-v="0" aria-pressed="false">いいえ</button></span>'; };
+      el.innerHTML='<h2>自己採点</h2><p class="c">所要 '+mmss((R.end-R.start)/1000)+'。紙の答案を見ながら答える。太字は撃破の条件。</p>'
+        +Q.checkpoints.map(function(cp,i){ return '<div class="mk-q"><span>'+(cp.core ? '<b>'+esc(cp.text)+'</b>' : esc(cp.text))+'</span>'+yn('data-cp', i)+'</div>'; }).join('')
+        +(carried.length ? '<p class="rn-h">持ち込んだものを答案で使えたか</p>'+carried.map(function(t,i){ return '<div class="mk-q"><span>'+esc(t)+'</span>'+yn('data-use', i)+'</div>'; }).join('') : '')
+        +'<div class="mk-row"><button type="button" class="btn primary" id="rnJudge" disabled>判定</button></div>';
+      var ready=function(){ $('rnJudge').disabled=m.indexOf(null)>=0 || u.indexOf(null)>=0; };
+      rbind('[data-cp]', function(b){ var i=+b.getAttribute('data-cp'); m[i]=b.getAttribute('data-v')==='1'; press(b, '[data-cp="'+i+'"]'); ready(); });
+      rbind('[data-use]', function(b){ var i=+b.getAttribute('data-use'); u[i]=b.getAttribute('data-v')==='1'; press(b, '[data-use="'+i+'"]'); ready(); });
+      $('rnJudge').addEventListener('click', function(){ R.marks=m; R.used=u; save(); renderRon(); $('ron').scrollTop=0; });
+      return;
+    }
+    /* 判定と記録 */
+    var sec=Math.round((R.end-R.start)/1000);
+    var coreOk=Q.checkpoints.every(function(cp,i){ return !cp.core || R.marks[i]; });
+    var win=coreOk && sec<=RON_SEC;
+    var rec=(S.ron=S.ron||{})[R.id]=S.ron[R.id]||{ win:false, tries:[] };
+    var first=win && !rec.win;
+    rec.tries.push({ at:R.end, sec:sec, marks:R.marks, cards:R.cards, neta:R.neta, used:R.used, win:win });
+    if(win) rec.win=true;
+    if(first) S.points+=3;
+    S.ronRun=null; save();
+    var missed=Q.checkpoints.filter(function(cp,i){ return !R.marks[i]; });
+    var unused=carried.filter(function(t,i){ return !R.used[i]; });
+    var copyText='【論述の添削】'+Q.year+'年度 専門科目 '+Q.part+'\n'
+      +'問題：'+Q.text.replace(/\n/g,' ')+'\n'
+      +'所要：'+mmss(sec)+'（目安 '+(RON_SEC/60)+'分）　判定：'+(win ? '撃破' : '挑戦済み')+'\n'
+      +(missed.length ? '自己採点で落とした項目：\n'+missed.map(function(cp){ return '・'+cp.text; }).join('\n')+'\n' : '自己採点はすべて「はい」\n')
+      +(carried.length ? '持ち込み：'+carried.join('、')+(unused.length ? '（使えなかった：'+unused.join('、')+'）' : '')+'\n' : '')
+      +'手書きの答案の写真を添えます。設問に正面から答えているか、具体例と制度の書き方、構成を見てください。';
+    el.innerHTML=(win ? '<div class="rn-win">撃破</div>' : '<div class="rn-lose">'+(coreOk ? '時間切れ' : 'あと少し')+'</div>')
+      +'<p class="c">'+Q.year+'年度　'+esc(Q.part)+'　所要 '+mmss(sec)+(first ? '　＋3ポイント' : '')+'</p>'
+      +(missed.length ? '<p class="rn-h">落とした項目</p><ul class="rn-miss">'+missed.map(function(cp){ return '<li>'+(cp.core ? '<b>'+esc(cp.text)+'</b>' : esc(cp.text))+'</li>'; }).join('')+'</ul>' : '<p class="c">チェックポイントはすべて「はい」。</p>')
+      +(carried.length ? '<p class="rn-h">持ち込みの振り返り</p><p>'+carried.map(function(t,i){ return esc(t)+(R.used[i] ? '　○使えた' : '　×使えなかった'); }).join('<br>')+'</p>' : '')
+      +'<p class="rn-h">この問いに効くカード</p>'
+      +Q.cards.filter(function(id){ return BYID[id]; }).map(function(id){ return '<details><summary>'+esc(BYID[id].term)+'<small>'+(S.owned[id] ? '' : '未所持')+'</small></summary><p>'+esc(BYID[id].body)+'</p></details>'; }).join('')
+      +'<div class="mk-row"><button type="button" class="btn primary" id="rnCopy">添削に出す（コピー）</button></div>'
+      +'<p class="c">別のチャットに貼り、手書きの答案の写真と一緒に出す。</p>'
+      +'<div class="mk-row"><button type="button" class="btn" id="rnBack">一覧へ</button></div>';
+    $('rnCopy').addEventListener('click', function(){
+      var done=function(){ $('rnCopy').textContent='コピーしました'; };
+      if(navigator.clipboard) navigator.clipboard.writeText(copyText).then(done, function(){ prompt('コピーしてください', copyText); });
+      else prompt('コピーしてください', copyText);
+    });
+    $('rnBack').addEventListener('click', function(){ renderRon(); $('ron').scrollTop=0; });
+  }
+  function press(b, sel){ Array.prototype.forEach.call($('rn').querySelectorAll(sel), function(o){ o.setAttribute('aria-pressed', o===b ? 'true' : 'false'); }); }
+  $('ronBtn').addEventListener('click', openRon);
+  $('ronClose').addEventListener('click', function(){ clearInterval(ronTick); show('home'); });
 
   /* =====================================================
      起動

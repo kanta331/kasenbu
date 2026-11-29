@@ -169,7 +169,10 @@ def cmd_assemble():
     words = {}
     for f in sorted((CON/'src').glob('words_*.json')):
         words.update(json.loads(f.read_text()))
-    bundle = {'version': 1, 'sentences': out, 'bosses': bosses, 'words': words}
+    # 専門科目の論述10問（docs/SENMON.md 3.）。問題文は過去問なので、ここ（content/）にだけ置く。中の用語カードが読む
+    ef = CON/'src/essays.json'
+    essays = json.loads(ef.read_text()) if ef.exists() else []
+    bundle = {'version': 1, 'sentences': out, 'bosses': bosses, 'words': words, 'essays': essays}
     (CON/'kasenbu-content.json').write_text(json.dumps(bundle, ensure_ascii=False, indent=1))
     print(f'{len(out)} 文を出力 / 未作成 {len(missing)} 文')
     for e in errors: print('ERROR', e)
