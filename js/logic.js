@@ -693,3 +693,24 @@ export function mockAgo(b, now = Date.now()) {
   return last?.at ? Math.floor((now - last.at) / 864e5) : null;
 }
 export const MOCK_NUDGE_DAYS = 7;
+
+// ---- 用語の今日（トップと戦績に出す）。b は用語カードの記録（localStorage 'bunka:state.v1'） ----
+export function termToday(b, now = Date.now()) {
+  const d = new Date(now), start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const owned = Object.values(b?.owned ?? {}), day = b?.day?.d === key ? b.day : {};
+  const mocks = (b?.mocks ?? []).filter(m => m.at >= start);
+  const ron = Object.values(b?.ron ?? {});
+  const tries = ron.flatMap(r => r.tries ?? []).filter(t => t.at >= start);
+  const n = k => day[k] ?? 0;
+  const r = {
+    owned: owned.length, kira: owned.filter(o => o?.kira).length, newCards: owned.filter(o => (o?.first ?? 0) >= start).length,
+    quiz: n('quiz'), quizOk: n('quizOk'), cloze: n('cloze'), clozeOk: n('clozeOk'), ct: n('ct'), ctOk: n('ctOk'),
+    mocks: mocks.length, mockScore: mocks.reduce((s, m) => s + m.score, 0), mockMax: mocks.reduce((s, m) => s + (m.wrote?.length ?? 0) * 3, 0),
+    ron: tries.length, ronWin: tries.filter(t => t.win).length, ronDefeated: ron.filter(x => x.win).length,
+    lastMock: (b?.mocks ?? []).at(-1) ?? null,
+  };
+  r.answered = r.quiz + r.cloze + r.ct;
+  r.acts = r.answered + r.mocks + r.ron + r.newCards;
+  return r;
+}

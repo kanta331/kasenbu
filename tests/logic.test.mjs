@@ -524,6 +524,20 @@ test('用語の日課：パック→キラがあればコレクションテス�
   assert.equal(L.mockAgo({ mocks: [{ at: now - 3 * 864e5 - 1 }] }, now), 3);
 });
 
+// ---- 用語の今日 ----
+test('用語の今日：今日の分だけ数える', () => {
+  const now = new Date(2026, 11, 1, 12).getTime(), y = now - 864e5;
+  const b = { v: 1, owned: { a: { first: now - 1000, kira: true }, b: { first: y, kira: false } }, day: { d: '2026-12-01', quiz: 5, quizOk: 4, ct: 2, ctOk: 1 },
+    mocks: [{ at: y, score: 9, wrote: [1, 2, 3, 4, 5] }, { at: now - 5, score: 12, wrote: [1, 2, 3, 4, 5] }],
+    ron: { R1: { win: true, tries: [{ at: y, win: true }] }, R2: { win: false, tries: [{ at: now - 9, win: false }] } } };
+  const r = L.termToday(b, now);
+  assert.deepEqual([r.owned, r.kira, r.newCards, r.quiz, r.quizOk, r.ct, r.cloze], [2, 1, 1, 5, 4, 2, 0]);
+  assert.deepEqual([r.mocks, r.mockScore, r.mockMax, r.ron, r.ronWin, r.ronDefeated], [1, 12, 15, 1, 0, 1]);
+  assert.equal(r.acts, 5 + 2 + 1 + 1 + 1);
+  assert.equal(L.termToday({ ...b, day: { d: '2026-11-30', quiz: 9 } }, now).quiz, 0);
+  assert.equal(L.termToday(null, now).acts, 0);
+});
+
 // ---- 記録の書き出し・読み込み ----
 test('記録：APIキーと関係ない鍵は入れない。読み込みで確かめる', () => {
   const st = { ...L.emptyState(), log: [{ sid: 'a', fmt: 'A', ok: true }], battles: [{ win: true }], lessons: { next: 3 } };

@@ -105,23 +105,23 @@ const legend = `<div class="legend"><i style="color:var(--subj)">下線</i>＝�
 
 // ---- 読み込み ----
 function showLoad(msg = '') {
-  view(`<h1>下線部</h1>
-    <p>最初に、Mac で作ったコンテンツ（<b>kasenbu-content.json</b>）を読み込む。iCloud Drive などに置いたファイルを選ぶ。以後はオフラインで動く。</p>
+  view(`<h1>英語のコンテンツ</h1>
+    <p>英語の練習には、Mac で作ったコンテンツ（<b>kasenbu-content.json</b>）を読み込む。iCloud Drive などに置いたファイルを選ぶ。以後はオフラインで動く。</p>
     ${msg ? `<p style="color:var(--verb)">${esc(msg)}</p>` : ''}
     <input id="file" type="file" accept=".json,application/json" style="display:none">`,
-    `<button class="btn" id="pick">コンテンツを読み込む</button>${content ? '<button class="btn sub" id="back">やめる</button>' : '<button class="btn sub" id="restore">前の記録を読み込む（入れ直したとき）</button>'}`);
+    `<button class="btn" id="pick">コンテンツを読み込む</button>${content ? '' : '<button class="btn sub" id="restore">前の記録を読み込む（入れ直したとき）</button>'}<button class="btn sub" id="back">やめる</button>`);
   document.getElementById('restore')?.addEventListener('click', loadBackup);
   const f = document.getElementById('file');
   document.getElementById('pick').onclick = () => f.click();
-  document.getElementById('back')?.addEventListener('click', showHome);
+  document.getElementById('back').onclick = showTop;
   f.onchange = async () => {
     try {
       const c = JSON.parse(await f.files[0].text());
       const e = L.checkContent(c);
       if (e) return showLoad(e);
       await DB.put('content', c); content = c;
-      toast(`${c.sentences.length}文・ボス${c.bosses.length}体を読み込んだ`);
-      showHome();
+      toast(`${c.sentences.length}文・ボス${c.bosses.length}体・論述${(c.essays ?? []).length}問を読み込んだ`);
+      showTop();
     } catch (e) { showLoad('読み込めませんでした：' + e.message); }
   };
 }
@@ -147,7 +147,7 @@ function showHome() {
     }
     grid += '</div>';
   }
-  view(`<div class="top"><h1>下線部</h1><span><a class="link" href="eitango/">単語カード</a><a class="link" href="bunka/">用語カード</a><button class="link" id="lessons">技</button><button class="link" id="resLink">資源</button><button class="link" id="dexLink">図鑑</button><button class="link" id="storyLink">戦績</button><button class="link" id="export">書き出し</button></span></div>
+  view(`<div class="top"><h1><button class="link back-top" id="toTop">← トップ</button>英語</h1><span><a class="link" href="eitango/">単語カード</a><button class="link" id="lessons">技</button><button class="link" id="resLink">資源</button><button class="link" id="dexLink">図鑑</button><button class="link" id="storyLink">戦績</button><button class="link" id="export">書き出し</button></span></div>
     <div class="stats">
       <div class="stat"><b>${Math.max(0, L.daysUntilExam(t))}</b><span>試験まであと（日）</span></div>
       <div class="stat"><b>${L.defeatedCount(state)}<small style="font-size:16px">/20</small></b><span>骨格を取り切れた下線部（合格ライン（推定）${L.PASS_LINE}）</span></div>
@@ -156,7 +156,8 @@ function showHome() {
     ${grid}`,
     `${lessonNote()}<button class="btn" id="go">対戦</button>`);
   document.getElementById('go').onclick = startSession;
-  document.getElementById('export').onclick = showExport;
+  document.getElementById('toTop').onclick = showTop;
+  document.getElementById('export').onclick = () => showExport(showHome);
   document.getElementById('lessons').onclick = showLessonList;
   document.getElementById('storyLink').onclick = showStory;
   document.getElementById('resLink').onclick = showResources;
@@ -573,29 +574,43 @@ function showDex() {
   document.getElementById('back').onclick = showHome;
 }
 
-// ---- 今日の戦績（インスタのストーリー用。英文は出さない） ----
+// ---- 今日の戦績（インスタのストーリー用。英文・問題文は出さない）：英語と用語の両方 ----
 function showStory() {
-  const now = new Date(), R = L.todayReport(content, state, now.getTime());
-  const worst = R.changes.filter(c => c.diff < 0).sort((a, b) => a.diff - b.diff)[0];
-  const top = R.changes.filter(c => c.diff > 0).sort((a, b) => b.diff - a.diff)[0];
-  const vars = { rate: R.rate ?? 0, days: Math.max(0, L.daysUntilExam(now)), param: (R.mood === 'down' ? worst : top)?.name ?? '', d: Math.abs((R.mood === 'down' ? worst : top)?.diff ?? 0) };
-  let say = line(STORY[R.mood === 'best' ? 'up' : R.mood], vars);
-  if (R.mood === 'best') say += line(STORY.best);
+  const now = new Date(), days = Math.max(0, L.daysUntilExam(now));
+  const R = content ? L.todayReport(content, state, now.getTime()) : null, T0 = L.termToday(bunkaState(), now.getTime());
+  const worst = R ? R.changes.filter(c => c.diff < 0).sort((a, b) => a.diff - b.diff)[0] : null;
+  const top = R ? R.changes.filter(c => c.diff > 0).sort((a, b) => b.diff - a.diff)[0] : null;
+  const pick = R?.mood === 'down' ? worst : top;
+  const vars = { rate: R?.rate ?? 0, days, param: pick?.name ?? '', d: Math.abs(pick?.diff ?? 0), n: T0.acts };
+  const en = R && R.mood !== 'none';
+  let say = !en && T0.acts ? line(STORY.termOnly, vars) : line(STORY[R?.mood === 'best' ? 'up' : R?.mood ?? 'none'], vars);
+  if (R?.mood === 'best') say += line(STORY.best);
+  if (en && T0.acts) say += line(STORY.both);
   const date = `${now.getFullYear()}.${now.getMonth() + 1}.${now.getDate()}`;
-  const owned = L.ownedSkills(state).length;
+  const pct = (ok, n) => n ? `${Math.round(100 * ok / n)}<small>%</small>` : '—';
   const el = document.createElement('div');
   el.className = 'story';
   el.innerHTML = `<div class="story-card">
-    <div class="s-top"><span class="s-logo">下線部</span><span>${date} の戦績</span></div>
-    <div class="s-days">東大院試まで あと <b>${vars.days}</b> 日</div>
-    <div class="s-big">
-      <div><b>${R.battles}</b><span>対戦</span></div>
-      <div><b>${R.wins}<small>勝</small>${R.losses}<small>敗</small></b><span>勝敗</span></div>
-      <div><b>${R.rate == null ? '—' : R.rate}<small>${R.rate == null ? '' : '%'}</small></b><span>命中率</span></div>
+    <div class="s-top"><span class="s-logo"><small>Pocket</small>文化経営学対策</span><span>${date}</span></div>
+    <div class="s-days">東大院試まで あと <b>${days}</b> 日</div>
+    <div class="s-sec"><h3>英語<span>下線部和訳</span></h3>
+      ${R ? `<div class="s-big">
+        <div><b>${R.battles}</b><span>対戦</span></div>
+        <div><b>${R.wins}<small>勝</small>${R.losses}<small>敗</small></b><span>勝敗</span></div>
+        <div><b>${R.rate == null ? '—' : R.rate}<small>${R.rate == null ? '' : '%'}</small></b><span>命中率</span></div>
+      </div>
+      <div class="s-sub">抜群 ${R.crit}　完全勝利 ${R.perfect}　解いた数 ${R.answers}　技 ${L.ownedSkills(state).length}/${LESSONS.length}　撃破 ${L.defeatedCount(state)}/20</div>
+      <div class="s-en">${radarSVG(R.stats)}
+      ${R.changes.length ? `<ul class="s-changes">${R.changes.slice(0, 6).map(c => `<li class="${c.diff == null ? 'new' : c.diff > 0 ? 'up' : 'down'}"><span>${c.name}</span><b>${c.to}</b><i>${c.diff == null ? '計測開始' : c.diff > 0 ? `▲${c.diff}` : `▼${-c.diff}`}${c.best ? ' 自己ベスト' : ''}</i></li>`).join('')}</ul>` : '<p class="s-none">今日動いたパラメータはなし</p>'}</div>` : '<p class="s-none">英語はまだ始めていない</p>'}
     </div>
-    <div class="s-sub">抜群 ${R.crit}　完全勝利 ${R.perfect}　解いた数 ${R.answers}　技 ${owned}/${LESSONS.length}　撃破 ${L.defeatedCount(state)}/20</div>
-    ${radarSVG(R.stats)}
-    ${R.changes.length ? `<ul class="s-changes">${R.changes.map(c => `<li class="${c.diff == null ? 'new' : c.diff > 0 ? 'up' : 'down'}"><span>${c.name}</span><b>${c.to}</b><i>${c.diff == null ? '計測開始' : c.diff > 0 ? `▲${c.diff}` : `▼${-c.diff}`}${c.best ? '　自己ベスト' : ''}</i></li>`).join('')}</ul>` : '<p class="s-none">今日動いたパラメータはなし</p>'}
+    <div class="s-sec"><h3>用語<span>専門科目</span></h3>
+      <div class="s-big">
+        <div><b>${T0.newCards}</b><span>新しいカード</span></div>
+        <div><b>${T0.answered}</b><span>解いた数</span></div>
+        <div><b>${pct(T0.quizOk + T0.clozeOk + T0.ctOk, T0.answered)}</b><span>正答率</span></div>
+      </div>
+      <div class="s-sub">小テスト ${T0.quizOk}/${T0.quiz}　穴埋め ${T0.clozeOk}/${T0.cloze}　コレクションテスト ${T0.ctOk}/${T0.ct}<br>模擬セット ${T0.mocks ? `${T0.mocks}回 ${T0.mockScore}/${T0.mockMax}` : '0回'}　論述 ${T0.ron}問${T0.ronWin ? `（撃破 ${T0.ronWin}）` : ''}<br>カード ${T0.owned}枚（キラ ${T0.kira}）　論述撃破 ${T0.ronDefeated}/10</div>
+    </div>
     <div class="s-say"><span class="av">先</span><p><small>Claude先生</small>${esc(say)}</p></div>
   </div>
   <button class="s-close" type="button" aria-label="閉じる">×</button>`;
@@ -610,34 +625,76 @@ function bindSpeak(s) {
   if (b && s) b.onclick = () => Voice.speak(L.speechChunks(s), b);
 }
 
-// ---- タイトル（1.5秒。タップで飛ばせる） → 単語カードのパック → 対戦 ----
-/** タイトルの演出だけ（戻ってきたときに、今の画面の上に重ねる） */
-function titleOverlay() {
-  const t = today();
-  const s = L.titleSentence(content, state, t);
+// ---- ロゴ（開いたとき。1.5秒、タップで飛ばせる） → トップ ----
+const APP_NAME = 'Pocket文化経営学対策';
+function logoHTML() {
+  return `<div class="l-pocket">Pocket</div><div class="l-name">文化経営学対策</div><div class="t-line"></div>
+    <div class="t-days">東大院試まで あと ${Math.max(0, L.daysUntilExam(today()))} 日</div>`;
+}
+function showLogo(next) {
+  if (document.querySelector('.title-screen')) return;
   const el = document.createElement('div');
-  el.className = 'title-screen';
-  el.innerHTML = `${s ? `<div class="t-sent">${esc(s.text)}</div><div class="t-line"></div>` : ''}
-    <div class="t-logo">下線部</div><div class="t-days">あと ${Math.max(0, L.daysUntilExam(t))} 日</div>`;
+  el.className = 'title-screen logo-screen';
+  el.innerHTML = logoHTML();
+  document.body.append(el);
+  let gone = false;
+  const go = tapped => { if (gone) return; gone = true; if (tapped) sfx.title(); el.classList.add('out'); setTimeout(() => el.remove(), 260); next?.(); };
+  el.addEventListener('pointerdown', () => go(true));
+  setTimeout(() => go(false), 1600);
+}
+
+// ---- トップ：英語と用語の入口。戦績と記録は両方まとめて ----
+function bunkaState() { try { return JSON.parse(localStorage.getItem('bunka:state.v1')); } catch { return null; } }
+function showTop() {
+  const t = today(), T0 = L.termToday(bunkaState()), last = T0.lastMock;
+  const R = content ? L.todayReport(content, state, t.getTime()) : null;
+  view(`<div class="hub-logo"><span>Pocket</span>文化経営学対策</div>
+    <div class="hub-days">東大院試まで あと <b>${Math.max(0, L.daysUntilExam(t))}</b> 日</div>
+    <section class="hub-card">
+      <div class="hub-h"><h2>英語</h2><span>下線部和訳</span></div>
+      ${content ? `<p class="hub-st">撃破 <b>${L.defeatedCount(state)}</b>/20　技 <b>${L.ownedSkills(state).length}</b>/${LESSONS.length}　今日の対戦 <b>${R.battles}</b></p>
+        <button class="btn" id="goEn">英語へ</button><button class="link" id="enHome">英語のホーム（ボス・技・単語カード）</button>`
+        : `<p class="hub-st">英語のコンテンツがまだ入っていない。</p><button class="btn" id="load">コンテンツを読み込む</button>`}
+    </section>
+    <section class="hub-card">
+      <div class="hub-h"><h2>用語</h2><span>専門科目</span></div>
+      <p class="hub-st">カード <b>${T0.owned}</b>枚（キラ ${T0.kira}）　論述撃破 <b>${T0.ronDefeated}</b>/10${last ? `　模擬 前回 ${last.score}/${last.wrote.length * 3}` : ''}　今日 <b>${T0.acts}</b></p>
+      <button class="btn" id="goTerm">用語へ</button>
+    </section>
+    <div class="hub-links"><button class="link" id="storyLink">今日の戦績（ストーリー用）</button><button class="link" id="export">記録・書き出し</button></div>`);
+  document.getElementById('goEn')?.addEventListener('click', showTitle);
+  document.getElementById('enHome')?.addEventListener('click', showHome);
+  document.getElementById('load')?.addEventListener('click', () => showLoad());
+  document.getElementById('goTerm').onclick = () => { location.href = 'bunka/'; };
+  document.getElementById('storyLink').onclick = showStory;
+  document.getElementById('export').onclick = () => showExport(showTop);
+}
+
+// ---- 英語のタイトル（1.5秒。タップで飛ばせる） → 単語カードのパック → 対戦 ----
+/** ロゴの演出だけ（対戦などの途中に戻ってきたとき、今の画面の上に重ねる） */
+function titleOverlay() {
+  const el = document.createElement('div');
+  el.className = 'title-screen logo-screen';
+  el.innerHTML = logoHTML();
   document.body.append(el);
   let gone = false;
   const go = tapped => { if (gone) return; gone = true; if (tapped) sfx.title(); el.classList.add('out'); setTimeout(() => el.remove(), 260); };
   el.addEventListener('pointerdown', () => go(true));
   setTimeout(() => go(false), 1700);
 }
-// ホーム画面のアプリは、閉じても裏に残っていて、開き直すと続きから出る。1分以上離れていたら、開き直したとみなしてタイトルを出す
+// ホーム画面のアプリは、閉じても裏に残っていて、開き直すと続きから出る。1分以上離れていたら、開き直したとみなしてロゴ → トップ
 const AWAY_MS = 60 * 1000;
 let hiddenAt = null, inBoss = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   const away = hiddenAt != null && Date.now() - hiddenAt >= AWAY_MS;
   hiddenAt = null;
-  if (!away || !content || document.querySelector('.title-screen')) return;
-  // 対戦の途中・技を覚える途中・ボス戦の途中は、演出だけ重ねて続きに戻る。それ以外は起動と同じ流れ（タイトル → パック → 対戦）
+  if (!away || document.querySelector('.title-screen')) return;
+  // 対戦の途中・技を覚える途中・ボス戦の途中は、ロゴだけ重ねて続きに戻る。それ以外は起動と同じ流れ（ロゴ → トップ）
   const busy = inBoss || (session && !session.done) || !!document.querySelector('.ltitle');
-  busy ? titleOverlay() : showTitle();
+  busy ? titleOverlay() : showLogo(showTop);
 });
-window.addEventListener('pageshow', e => { if (e.persisted && content && !document.querySelector('.title-screen')) showTitle(); });
+window.addEventListener('pageshow', e => { if (e.persisted && !document.querySelector('.title-screen')) showLogo(showTop); });
 
 function showTitle() {
   const t = today();
@@ -701,7 +758,6 @@ function showSummary() {
 }
 /** 用語の日課（docs/SENMON.md 2.）：今日の5問のあとに1つだけ。行くかとばすかで、その日はもう出さない */
 const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-function bunkaState() { try { return JSON.parse(localStorage.getItem('bunka:state.v1')); } catch { return null; } }
 function termDayHTML() {
   if (state.termDay === dayKey()) return '';
   const b = bunkaState(), task = L.termTask(b), ago = L.mockAgo(b);
@@ -910,22 +966,24 @@ function sendInbox() {
   toast(`${ents.length}語を単語カードに送った。次のパックから出る`);
   showExport();
 }
-function showExport() {
-  const inbox = L.inboxLines(content, state), unsent = L.inboxToSend(content, state).length;
+let exportBack = showTop;
+function showExport(back) {
+  if (back) exportBack = back;
+  const inbox = content ? L.inboxLines(content, state) : [], unsent = content ? L.inboxToSend(content, state).length : 0;
   const bkDays = state.backupAt ? Math.floor((Date.now() - state.backupAt) / 864e5) : null;
   view(`<h1>書き出し</h1>
     <p class="muted">記録：戦績・技・資源・ボス・図鑑・先生との会話・単語カード・用語カードを1つのファイルにする（浜通りの知識とAPIキーは入れない）。iPhone では「"ファイル"に保存」で iCloud Drive へ。<b>ホーム画面のアイコンを消すと記録も消える</b>ので、入れ直す前・機種を変える前に書き出す。${bkDays == null ? '<b>まだ一度も書き出していない。</b>' : `最後に書き出したのは ${bkDays === 0 ? '今日' : bkDays + '日前'}。`}</p>
     <p class="muted">週報：今週の回数、正答率の低い型、多い誤読、ボスの状態、「おかしい」と押した文。<br>受け箱：解剖で間違えた文の難語（${inbox.length}語）。「単語カードへ送る」で、まだ送っていない${unsent}語が単語カードの新しいカードになる。</p>`,
-    `<button class="btn" id="bk">記録を書き出す（ファイル）</button><button class="btn sub" id="bkload">記録を読み込む</button><button class="btn sub" id="week">週報をコピー</button><button class="btn sub" id="send">受け箱を単語カードへ送る（${unsent}語）</button><button class="btn sub" id="inbox">受け箱をコピー（${inbox.length}語）</button><button class="btn sub" id="load">コンテンツを入れ替える</button><button class="btn sub" id="mute">効果音：${muted() ? 'オフ' : 'オン'}</button>${T.apiKey() ? '<button class="btn sub" id="forget">APIキーを消す</button>' : ''}<button class="btn sub" id="home">戻る</button>`);
-  document.getElementById('week').onclick = () => copy(L.weeklyText(content, state));
+    `<button class="btn" id="bk">記録を書き出す（ファイル）</button><button class="btn sub" id="bkload">記録を読み込む</button>${content ? `<button class="btn sub" id="week">週報をコピー</button><button class="btn sub" id="send">受け箱を単語カードへ送る（${unsent}語）</button><button class="btn sub" id="inbox">受け箱をコピー（${inbox.length}語）</button>` : ''}<button class="btn sub" id="load">コンテンツを${content ? '入れ替える' : '読み込む'}</button><button class="btn sub" id="mute">効果音：${muted() ? 'オフ' : 'オン'}</button>${T.apiKey() ? '<button class="btn sub" id="forget">APIキーを消す</button>' : ''}<button class="btn sub" id="home">戻る</button>`);
+  document.getElementById('week')?.addEventListener('click', () => copy(L.weeklyText(content, state)));
   document.getElementById('bk').onclick = saveBackup;
   document.getElementById('bkload').onclick = loadBackup;
-  document.getElementById('send').onclick = sendInbox;
+  document.getElementById('send')?.addEventListener('click', sendInbox);
   document.getElementById('mute').onclick = () => { setMuted(!muted()); showExport(); };
-  document.getElementById('inbox').onclick = () => inbox.length ? copy(inbox.join('\n')) : toast('まだない');
+  document.getElementById('inbox')?.addEventListener('click', () => inbox.length ? copy(inbox.join('\n')) : toast('まだない'));
   document.getElementById('load').onclick = () => showLoad();
   document.getElementById('forget')?.addEventListener('click', () => { if (confirm('この端末に保存した APIキーを消します')) { T.setKey(''); toast('キーを消した'); showExport(); } });
-  document.getElementById('home').onclick = showHome;
+  document.getElementById('home').onclick = () => exportBack();
 }
 
 // ---- 起動 ----
@@ -933,15 +991,17 @@ function showExport() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   content = await DB.get('content') ?? null;
   state = { ...L.emptyState(), ...(await DB.get('state') ?? {}) };
-  if (!content) return showLoad();
   // 確認用：#q=S040-1:D でその文・その形式の1問だけを開く
   const m = location.hash.match(/^#q=([\w-]+):([A-F])$/);
-  if (m && byId(m[1]) && L.applicableFormats(byId(m[1])).includes(m[2])) {
+  if (m && content && byId(m[1]) && L.applicableFormats(byId(m[1])).includes(m[2])) {
     session = { qs: [{ sid: m[1], fmt: m[2], review: false }], k: 0, results: [], statsBefore: L.statsFor(content, state), hp: L.MAX_HP, crit: 0 };
     return showQuestion();
   }
-  // 単語カードの開封から戻ったら、すぐ対戦
-  if (location.hash === '#battle') { history.replaceState(null, '', location.pathname); return startSession(); }
-  if (location.hash) history.replaceState(null, '', location.pathname);
-  showTitle();
+  const h = location.hash;
+  if (h) history.replaceState(null, '', location.pathname);
+  // 単語カードの開封から戻ったら、すぐ対戦。用語から戻ったらトップ、単語カードから戻ったら英語のホーム
+  if (h === '#battle' && content) return startSession();
+  if (h === '#eigo' && content) return showHome();
+  if (h === '#top') return showTop();
+  showLogo(showTop);
 })();

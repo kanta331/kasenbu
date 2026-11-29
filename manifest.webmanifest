@@ -1,7 +1,7 @@
 {
-  "name": "Pocket英語対策",
-  "short_name": "Pocket英語対策",
-  "description": "下線部和訳の骨格を取る練習（本人専用）",
+  "name": "Pocket文化経営学対策",
+  "short_name": "Pocket文化経営学対策",
+  "description": "東大院 文化資源学（文化経営学）入試の英語と専門科目の対策（本人専用）",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
@@ -10,8 +10,21 @@
   "background_color": "#f6f3ec",
   "theme_color": "#f6f3ec",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

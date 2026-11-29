@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Pocket英語対策">
+<meta name="apple-mobile-web-app-title" content="Pocket文化経営学対策">
 <!-- 下線部（kasenbu）の中に置いた版。ここからホーム画面に追加しても、名前・アイコン・開く先は下線部のもの -->
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="stylesheet" href="figure.css">
@@ -539,7 +539,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
 </style>
 </head>
 <body>
-  <a class="to-kasenbu" href="../">← 下線部</a>
+  <a class="to-kasenbu" href="../#top">← トップ</a>
 
 <!-- 1. ホーム -->
 <section class="screen" id="home">
@@ -1184,6 +1184,8 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
     return fresh();
   }
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+  /* その日にやった数（S.day）。トップと戦績（ストーリー用）に出す。日が変わったら作り直す */
+  function bump(k, ok){ var d=dayKey(); if(!S.day || S.day.d!==d) S.day={ d:d }; S.day[k]=(S.day[k]||0)+1; if(ok) S.day[k+'Ok']=(S.day[k+'Ok']||0)+1; }
 
   /* ゲージは満タン未満のときだけ時間で溜まる。満タン以上（初期の2パック分など）はそのまま */
   function charge(){
@@ -1211,7 +1213,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
   var S, CARDS=[], BYID={}, APPROVED=[];
   /* 下線部の「用語の日課」から来たとき（?do=open|ctest|cloze）は、その1つだけやって下線部へ戻る */
   var DO=(new URLSearchParams(location.search).get('do'))||'';
-  function backToKasenbu(){ location.href='../'; }
+  function backToKasenbu(){ location.href='../#top'; }
 
   /* =====================================================
      画面切り替え
@@ -1680,6 +1682,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
     var b=e.target.closest('.btn'); if(!b||Q.busy) return;
     Q.busy=true;
     var c=Q.items[Q.i], right=b.dataset.id===c.id;
+    bump('quiz', right); save();
     var rb=$('qOpts').querySelector('[data-id="'+CSS.escape(c.id)+'"]');
     rb.classList.add('ok');
     if(right){
@@ -1781,6 +1784,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
   }
   function ctJudge(c, right, answer){
     var run=CT, log=$('ctLog'), o=S.owned[c.id];
+    bump('ct', right);
     var lines=CT_LINES[(o.claim ? 'claim' : '')+(right ? (o.claim ? 'Ok' : 'ok') : (o.claim ? 'Ng' : 'ng'))];
     if(right){
       run.got++; S.points++;
@@ -1808,7 +1812,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
     talk(log, 't', esc(t), 1200, run.timers).then(function(){
       if(CT!==run) return;
       $('ctN').textContent='';
-      log.insertAdjacentHTML('beforeend', '<button type="button" class="btn primary ct-end">'+(DO ? '下線部へ戻る' : 'コレクションに戻る')+'</button>');
+      log.insertAdjacentHTML('beforeend', '<button type="button" class="btn primary ct-end">'+(DO ? 'トップへ戻る' : 'コレクションに戻る')+'</button>');
       var b=log.lastElementChild; scrollEnd(b);
       b.addEventListener('click', ctClose);
     });
@@ -1910,6 +1914,8 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
   $('czAnswer').addEventListener('click', function(){
     if(!CZ || CZ.judged) return;
     CZ.judged=true; clearSel();
+    var czOk=Array.prototype.every.call(document.querySelectorAll('#czText .hole'), function(h){ return h.dataset.v===CZ.holes[+h.dataset.k].t; });
+    bump('cloze', czOk); save();
     var wrong=[];
     document.querySelectorAll('#czText .hole').forEach(function(h){
       var k=+h.dataset.k, v=h.dataset.v, t=CZ.holes[k].t;
@@ -2528,7 +2534,7 @@ body:has(#home:not(.on)) .to-kasenbu{ display:none; }
       else if(DO==='ctest' && Object.keys(S.owned).some(function(id){ return BYID[id]; })) startCollTest();
       else if(DO==='cloze') startCloze();
       else DO='';
-      if(DO){ $('czHome').textContent='下線部へ戻る'; $('resultHome').textContent='下線部へ戻る'; }
+      if(DO){ $('czHome').textContent='トップへ戻る'; $('resultHome').textContent='トップへ戻る'; }
     }
   });
   document.addEventListener('visibilitychange', function(){ if(!document.hidden && current==='home') renderHome(); });
